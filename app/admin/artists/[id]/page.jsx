@@ -2,13 +2,15 @@ import PendingSubmit from "../../PendingSubmit";
 import { notFound } from "next/navigation";
 import { AdminShell, requireAdminPage, OK_MSG } from "../../shell";
 import { loadArtist } from "../../../../lib/artist-data";
-import { PACKAGES, STATUS, SONG_PILLARS, rowsInPlan } from "../../../../lib/steps";
+import { PACKAGES, STATUS, SONG_PILLARS, rowsInPlan, summarize } from "../../../../lib/steps";
 import { songScope } from "../../../../lib/song-scope";
 import { ProgressSummary, StepsTable } from "../../../progress";
 import { fmtDate } from "../../../ui";
 import UploadForm from "./UploadForm";
 import PriceCalculator from "./PriceCalculator";
 import ArtistAgreement from "./ArtistAgreement";
+import ArtistBoxes, { BoxIcon, NeedsToday } from "./ArtistBoxes";
+import HashToView from "./HashToView";
 import { startingQuote, normalizeQuote } from "../../../../lib/pricing";
 import SongPicker from "../../../SongPicker";
 import PhotoUpload from "../../../PhotoUpload";
@@ -73,72 +75,147 @@ export default async function ArtistAdmin({ params, searchParams }) {
     { key: "apple", label: "Apple Music", on: true, id: appleId, idField: "apple_artist_id", searchParam: "am_search", search: amSearch, results: amResults, action: importAppleSongs, link: (x) => `https://music.apple.com/artist/${x}` },
   ];
 
+  // ---------- Which box is open (?view=) and the summaries shown on each box ----------
+  const base = `/admin/artists/${artist.id}`;
+  const VIEWS = ["steps", "next", "songs", "timeline", "pricing", "payments", "notes", "files", "details"];
+  const view = VIEWS.includes(sp?.view) ? sp.view : null;
+  const open = (v, extra = "") => `${base}?view=${v}${extra}`;
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+  const stepSum = summarize(rowsInPlan(allRows, artist.packages, artist.monthly_member));
+  const nextUs = next.filter((n) => !n.done && n.owner !== "artist").length;
+  const nextArtist = next.filter((n) => !n.done && n.owner === "artist").length;
+  const unpaid = payments.filter((p) => p.status !== "paid").length;
+  const todayIso = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const upcoming = milestones.find((m) => !m.done && m.happens_on >= todayIso);
+  const quoteBadge = savedQuote?.accepted_at ? "Accepted" : savedQuote?.sent_at ? "Quote sent" : savedQuote ? "Draft saved" : "Not started";
+  const intakePending = !artist.intake_done_at;
+
+  const needs = [];
+  if (unpaid) needs.push({ text: `${plural(unpaid, "payment", "payments")} not received yet`, href: open("payments") });
+  if (nextUs) needs.push({ text: `${plural(nextUs, "next step is", "next steps are")} on us`, href: open("next") });
+  if (artist.user_id && intakePending) needs.push({ text: "Questionnaire still pending", href: `${base}/questionnaire` });
+  if (!artist.email) needs.push({ text: "Email missing, needed for the invitation", href: open("details") });
+
+  const groups = [
+    { title: "The release", sub: "What we are doing for their music", boxes: [
+      { title: "Steps", icon: "steps", bg: "#E8F3EA", href: open("steps"), badge: `${stepSum.now} of ${stepSum.total} done`,
+        summary: projects.length ? `Checklist for each song and for the artist. ${plural(projects.length, "song", "songs")} in progress.` : "Checklist for the artist. Mark a song as agency project to give it its own steps." },
+      { title: "Next steps", icon: "next", bg: "#FFF6D6", href: open("next"), need: nextUs > 0,
+        badge: nextUs ? `${nextUs} on us` : nextArtist ? `${nextArtist} on the artist` : "All done",
+        summary: "Short to-do list, ours and the artist’s." },
+      { title: "Songs", icon: "songs", bg: "#E3F1F8", href: open("songs"), badge: plural(songs.length, "song", "songs"),
+        summary: "Their songs, imported from Spotify or Apple Music." },
+      { title: "Timeline", icon: "timeline", bg: "#E4EAF7", href: open("timeline"),
+        badge: upcoming ? `Next: ${fmtDate(upcoming.happens_on, "en")}` : plural(milestones.length, "date", "dates"),
+        summary: "Key dates, like the release day." },
+    ] },
+    { title: "Money", sub: "Quote and payments", boxes: [
+      { title: "Price", icon: "pricing", bg: "#FCE4EF", href: open("pricing"), badge: quoteBadge,
+        summary: "Their Launchpad quote and the agreement." },
+      { title: "Payments", icon: "payments", bg: "#FCE4EF", href: open("payments"), need: unpaid > 0,
+        badge: unpaid ? `${unpaid} not paid` : payments.length ? "All paid" : "None yet",
+        summary: unpaid ? `Still to pay: ${money(owed)}` : "What they owe and what is paid." },
+    ] },
+    { title: "Talking with the artist", sub: "What they see in their dashboard", boxes: [
+      { title: "Notes", icon: "notes", bg: "#F1EEFA", href: open("notes"), badge: plural(notes.length, "note", "notes"),
+        summary: "Messages the artist sees in their dashboard." },
+      { title: "Files", icon: "files", bg: "#F1EEFA", href: open("files"), badge: plural(files.length, "file", "files"),
+        summary: "Documents and files shared with them." },
+    ] },
+    { title: "Profile and brand", sub: "Who the artist is", boxes: [
+      { title: "Artist details", icon: "details", bg: "#F1EFEA", href: open("details"), need: !artist.email,
+        badge: artist.email ? "Complete" : "Email missing",
+        summary: "Name, email, language, packages and invitation." },
+      { title: "Questionnaire", icon: "questionnaire", bg: "#E3F1F8", href: `${base}/questionnaire`,
+        need: !!artist.user_id && intakePending, badge: intakePending ? "Pending" : "Done",
+        summary: "Their answers from the start." },
+      { title: "Astro · Brandbook", icon: "astro", bg: "#FFF6D6", href: `${base}/astro`, badge: (artist.packages || []).includes("Astro") ? "In their package" : null,
+        summary: "Artist DNA, voice guide, visuals, bios and EPK." },
+      { title: "Final report", icon: "report", bg: "#F1EFEA", href: `/report?artist=${artist.id}`, badge: null,
+        summary: "Summary of everything we did together." },
+    ] },
+  ];
+  const TITLES = { steps: "Steps", next: "Next steps", songs: "Songs", timeline: "Timeline", pricing: "Launchpad price", payments: "Payments", notes: "Notes for the artist", files: "Files", details: "Artist details" };
+
   return (
     <AdminShell>
-      <a href="/admin">← Back</a>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-end", justifyContent: "space-between" }}>
+      <HashToView base={base} />
+      {view ? <a href={base}>← Back to {artist.name}</a> : <a href="/admin">← All artists</a>}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", justifyContent: "space-between" }}>
         <div style={{ display: "flex", gap: 20, alignItems: "center", flexWrap: "wrap" }}>
-          <PhotoUpload artistId={artist.id} sb={browserConfig()} photoUrl={photoUrl} name={artist.name} label="Change photo" busyLabel="Uploading…" errorLabel="Could not upload the photo (images up to 10 MB)." size={96} />
+          {view ? (
+            <span className="abox__icon abox__icon--lg"><BoxIcon name={view} size={44} /></span>
+          ) : (
+            <PhotoUpload artistId={artist.id} sb={browserConfig()} photoUrl={photoUrl} name={artist.name} label="Change photo" busyLabel="Uploading…" errorLabel="Could not upload the photo (images up to 10 MB)." size={96} />
+          )}
           <div>
-          <div className="kicker">{artist.email || "No email yet"}</div>
-          <h1 className="h1">{artist.name}</h1>
-          <p className="lead">{artist.user_id ? "Has an account" : "No account yet"} · Language: {artist.lang.toUpperCase()}</p>
+            <div className="kicker">{view ? artist.name : artist.email || "No email yet"}</div>
+            <h1 className="h1">{view ? TITLES[view] : artist.name}</h1>
+            {!view && <p className="lead">{(artist.packages || []).join(" + ") || "No package yet"} · {artist.user_id ? "Has an account" : "No account yet"} · Language: {artist.lang.toUpperCase()}</p>}
           </div>
         </div>
         <div className="inline">
           <a href={`/dashboard?artist=${artist.id}`} className="small-btn" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>View their dashboard</a>
-          <a href={`/admin/artists/${artist.id}/questionnaire`} className="small-btn" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", background: "#E3F1F8" }}>{artist.intake_done_at ? "Questionnaire" : "Questionnaire · pending"}</a>
-          <a href={`/admin/artists/${artist.id}/astro`} className="small-btn" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", background: "#F2C94C" }}>✦ Astro · Brandbook</a>
-          <a href="#pricing" className="small-btn" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", background: "#FCE4EF" }}>$ Price</a>
-          <a href={`/report?artist=${artist.id}`} className="small-btn small-btn--dark" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Final report</a>
+          {!view && <a href={`/report?artist=${artist.id}`} className="small-btn small-btn--dark" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Final report</a>}
         </div>
       </div>
       {sp?.ok && OK_MSG[sp.ok] && <div className="alert alert--ok" role="status">{OK_MSG[sp.ok]}</div>}
 
-      <ProgressSummary
-        rows={rowsInPlan(allRows, artist.packages, artist.monthly_member)}
-        lang="en"
-        id="progress"
-        aside={projects.length > 0 && (
-          <div className="stepsong">
-            <SongPicker
-              songs={projects.map((p) => ({ id: p.id, title: p.title, open: true }))}
-              value={song?.id}
-              base={`/admin/artists/${artist.id}`}
-              hash="#progress"
-              label="Song"
-              lockedNote=""
-              chooseLabel="Choose a song"
-            />
-          </div>
-        )}
-      />
+      {!view && (
+        <>
+          <NeedsToday items={needs} />
+          <ArtistBoxes groups={groups} />
+        </>
+      )}
 
-      <section className="panel" id="steps">
-        <div className="steps__head">
-          <div>
-            <h2 className="h2">Steps</h2>
-            <p style={{ margin: 0, fontSize: 15 }}>Change the status and click "Save steps". Marking "Done together" saves the date for the report.</p>
-          </div>
-        </div>
-        <form action={updateSteps} className="stack">
-          {hidden}
-          <input type="hidden" name="song" value={song?.id || ""} />
-          <h3 className="h3" style={{ margin: "4px 0 0" }}>{song ? `Song · ${song.title}` : "Song steps"}</h3>
-          {songRows.length ? (
-            <StepsTable rows={songRows} lang="en" pillars={SONG_PILLARS} renderStatus={statusSelect} />
-          ) : (
-            <p style={{ margin: 0, fontSize: 15 }}>No agency project yet. In <a href="#songs">Songs</a>, mark a song as &ldquo;Agency project&rdquo; to give it its own steps.</p>
-          )}
-          <h3 className="h3" style={{ margin: "12px 0 0" }}>Once per artist · memberships and brand</h3>
-          <StepsTable rows={artistRows} lang="en" pillars={["membership", "brand"]} renderStatus={statusSelect} />
-          <button type="submit" className="btn btn--dark btn--sm" style={{ alignSelf: "flex-start" }}>Save steps</button>
-        </form>
-      </section>
+      {view === "steps" && (
+        <>
+          <ProgressSummary
+            rows={rowsInPlan(allRows, artist.packages, artist.monthly_member)}
+            lang="en"
+            id="progress"
+            aside={projects.length > 0 && (
+              <div className="stepsong">
+                <SongPicker
+                  songs={projects.map((p) => ({ id: p.id, title: p.title, open: true }))}
+                  value={song?.id}
+                  base={open("steps")}
+                  label="Song"
+                  lockedNote=""
+                  chooseLabel="Choose a song"
+                />
+              </div>
+            )}
+          />
 
-      <div className="row">
+          <section className="panel" id="steps">
+            <div className="steps__head">
+              <div>
+                <h2 className="h2">Steps</h2>
+                <p style={{ margin: 0, fontSize: 15 }}>Change the status and click "Save steps". Marking "Done together" saves the date for the report.</p>
+              </div>
+            </div>
+            <form action={updateSteps} className="stack">
+              {hidden}
+              <input type="hidden" name="song" value={song?.id || ""} />
+              <h3 className="h3" style={{ margin: "4px 0 0" }}>{song ? `Song · ${song.title}` : "Song steps"}</h3>
+              {songRows.length ? (
+                <StepsTable rows={songRows} lang="en" pillars={SONG_PILLARS} renderStatus={statusSelect} />
+              ) : (
+                <p style={{ margin: 0, fontSize: 15 }}>No agency project yet. In <a href={open("songs")}>Songs</a>, mark a song as &ldquo;Agency project&rdquo; to give it its own steps.</p>
+              )}
+              <h3 className="h3" style={{ margin: "12px 0 0" }}>Once per artist · memberships and brand</h3>
+              <StepsTable rows={artistRows} lang="en" pillars={["membership", "brand"]} renderStatus={statusSelect} />
+              <button type="submit" className="btn btn--dark btn--sm" style={{ alignSelf: "flex-start" }}>Save steps</button>
+            </form>
+          </section>
+        </>
+      )}
+
+      {view === "next" && (
         <section className="panel panel--yellow" id="next">
-          <h2 className="h2">Next steps</h2>
+          <p style={{ margin: 0, fontSize: 15 }}>Tick a step when it&apos;s done. &ldquo;Us&rdquo; is the agency; &ldquo;Artist&rdquo; is something we&apos;re waiting on from them.</p>
           <ul className="checks" style={{ margin: "12px 0 16px" }}>
             {next.map((n) => (
               <li key={n.id} style={{ alignItems: "center" }}>
@@ -163,10 +240,11 @@ export default async function ArtistAdmin({ params, searchParams }) {
             <button type="submit" className="small-btn small-btn--dark">Add</button>
           </form>
         </section>
+      )}
 
+      {view === "files" && (
         <section className="panel panel--pink" id="files">
-          <h2 className="h2">Files</h2>
-          <ul className="filelist" style={{ margin: "12px 0 16px" }}>
+          <ul className="filelist" style={{ margin: "0 0 16px" }}>
             {files.map((f) => (
               <li key={f.id}>
                 <a href={`/files/${f.id}`}>{f.name}</a>
@@ -174,151 +252,155 @@ export default async function ArtistAdmin({ params, searchParams }) {
               </li>
             ))}
           </ul>
+          {!files.length && <p style={{ margin: "0 0 16px", fontSize: 15 }}>No files yet.</p>}
           <UploadForm artistId={artist.id} sb={browserConfig()} />
         </section>
-      </div>
+      )}
 
-      <section className="panel" id="pricing">
-        <h2 className="h2">Launchpad price</h2>
-        <p style={{ margin: "0 0 16px", fontSize: 15 }}>
-          Only you see this. Untick what the artist already has (the first version already leaves out what their checklist marks as done), add their songs and save. Each artist keeps their own quote.
-        </p>
-        <PriceCalculator
-          artistId={artist.id}
-          artistName={artist.name}
-          hasEmail={!!artist.email}
-          sent={savedQuote?.sent_at ? { sentAt: savedQuote.sent_at, expiresAt: savedQuote.expires_at, acceptedAt: savedQuote.accepted_at, acceptedName: savedQuote.accepted_name, acceptedChoice: savedQuote.accepted_choice, link: savedQuote.token ? `/quote/${savedQuote.token}` : null } : null}
-          initial={normalizeQuote(savedQuote?.data, startingQuote(projects, rows))}
-          savedAt={savedQuote?.updated_at || null}
-          saved={!!savedQuote}
-          lang={artist.lang}
-        />
-        <ArtistAgreement
-          artistId={artist.id}
-          artistName={artist.name}
-          current={!!savedQuote?.agreement_path}
-          saved={!!savedQuote}
-          accepted={!!savedQuote?.accepted_at}
-          sb={browserConfig()}
-        />
-      </section>
+      {view === "pricing" && (
+        <section className="panel" id="pricing">
+          <p style={{ margin: "0 0 16px", fontSize: 15 }}>
+            Only you see this. Untick what the artist already has (the first version already leaves out what their checklist marks as done), add their songs and save. Each artist keeps their own quote.
+          </p>
+          <PriceCalculator
+            artistId={artist.id}
+            artistName={artist.name}
+            hasEmail={!!artist.email}
+            sent={savedQuote?.sent_at ? { sentAt: savedQuote.sent_at, expiresAt: savedQuote.expires_at, acceptedAt: savedQuote.accepted_at, acceptedName: savedQuote.accepted_name, acceptedChoice: savedQuote.accepted_choice, link: savedQuote.token ? `/quote/${savedQuote.token}` : null } : null}
+            initial={normalizeQuote(savedQuote?.data, startingQuote(projects, rows))}
+            savedAt={savedQuote?.updated_at || null}
+            saved={!!savedQuote}
+            lang={artist.lang}
+          />
+          <ArtistAgreement
+            artistId={artist.id}
+            artistName={artist.name}
+            current={!!savedQuote?.agreement_path}
+            saved={!!savedQuote}
+            accepted={!!savedQuote?.accepted_at}
+            sb={browserConfig()}
+          />
+        </section>
+      )}
 
-      <section className="panel panel--blue" id="payments">
-        <h2 className="h2">Payments</h2>
-        <p style={{ margin: "0 0 12px", fontSize: 15 }}>The artist sees these under &ldquo;Your payments&rdquo;. Tick the box when a payment comes in. Still to pay: <strong>{money(owed)}</strong></p>
-        <ul className="checks" style={{ margin: "0 0 16px" }}>
-          {payments.map((p) => (
-            <li key={p.id} style={{ alignItems: "center" }}>
-              <form action={togglePayment}>
-                {hidden}
-                <input type="hidden" name="id" value={p.id} />
-                <input type="hidden" name="paid" value={String(p.status !== "paid")} />
-                <button type="submit" className="box" aria-label={p.status === "paid" ? "Mark as not paid" : "Mark as paid"} style={{ cursor: "pointer", background: p.status === "paid" ? "#F2C94C" : "#fff" }}>{p.status === "paid" ? "✓" : ""}</button>
-              </form>
-              <span style={{ flexGrow: 1 }}>
-                <strong>{money(p.amount)}</strong> · {p.description}
-                <span className="muted" style={{ fontSize: 13 }}>{p.due_on ? ` · due ${p.due_on}` : ""}{p.status === "paid" && p.paid_on ? ` · paid ${p.paid_on}` : ""}</span>
-              </span>
-              <Del artistId={artist.id} table="payments" id={p.id} />
-            </li>
-          ))}
-        </ul>
-        <form action={addPayment} className="inline">
-          {hidden}
-          <input name="description" className="input" placeholder="What it's for (e.g. Launchpad · 1st half)" aria-label="Description" required style={{ flex: "2 1 220px" }} />
-          <input name="amount" className="input" inputMode="decimal" placeholder="Amount ($)" aria-label="Amount" required style={{ flex: "1 1 110px" }} />
-          <input name="due_on" type="date" className="input" aria-label="Due date" style={{ flex: "1 1 150px" }} />
-          <button type="submit" className="small-btn small-btn--dark">Add</button>
-        </form>
-      </section>
+      {view === "payments" && (
+        <section className="panel panel--blue" id="payments">
+          <p style={{ margin: "0 0 12px", fontSize: 15 }}>The artist sees these under &ldquo;Your payments&rdquo;. Tick the box when a payment comes in. Still to pay: <strong>{money(owed)}</strong></p>
+          <ul className="checks" style={{ margin: "0 0 16px" }}>
+            {payments.map((p) => (
+              <li key={p.id} style={{ alignItems: "center" }}>
+                <form action={togglePayment}>
+                  {hidden}
+                  <input type="hidden" name="id" value={p.id} />
+                  <input type="hidden" name="paid" value={String(p.status !== "paid")} />
+                  <button type="submit" className="box" aria-label={p.status === "paid" ? "Mark as not paid" : "Mark as paid"} style={{ cursor: "pointer", background: p.status === "paid" ? "#F2C94C" : "#fff" }}>{p.status === "paid" ? "✓" : ""}</button>
+                </form>
+                <span style={{ flexGrow: 1 }}>
+                  <strong>{money(p.amount)}</strong> · {p.description}
+                  <span className="muted" style={{ fontSize: 13 }}>{p.due_on ? ` · due ${p.due_on}` : ""}{p.status === "paid" && p.paid_on ? ` · paid ${p.paid_on}` : ""}</span>
+                </span>
+                <Del artistId={artist.id} table="payments" id={p.id} />
+              </li>
+            ))}
+          </ul>
+          <form action={addPayment} className="inline">
+            {hidden}
+            <input name="description" className="input" placeholder="What it's for (e.g. Launchpad · 1st half)" aria-label="Description" required style={{ flex: "2 1 220px" }} />
+            <input name="amount" className="input" inputMode="decimal" placeholder="Amount ($)" aria-label="Amount" required style={{ flex: "1 1 110px" }} />
+            <input name="due_on" type="date" className="input" aria-label="Due date" style={{ flex: "1 1 150px" }} />
+            <button type="submit" className="small-btn small-btn--dark">Add</button>
+          </form>
+        </section>
+      )}
 
-      <section className="panel panel--yellow" id="songs">
-        <h2 className="h2">Songs</h2>
-        <p style={{ margin: "0 0 12px", fontSize: 15 }}>These show on the artist&apos;s profile. The single from their questionnaire is added automatically.</p>
+      {view === "songs" && (
+        <section className="panel panel--yellow" id="songs">
+          <p style={{ margin: "0 0 12px", fontSize: 15 }}>These show on the artist&apos;s profile. The single from their questionnaire is added automatically.</p>
 
-        {sp?.imported !== undefined && (
-          <div className="alert alert--ok" role="status">Found {sp.found} songs on {sp.from === "spotify" ? "Spotify" : "Apple Music"} · {sp.imported} new added.</div>
-        )}
-        {sp?.import_error && <div className="alert" role="alert">Couldn&apos;t get the songs from {sp.import_error === "spotify" ? "Spotify" : "Apple Music"}. Try again in a moment.{sp.detail && <span className="muted" style={{ display: "block", fontSize: 13, marginTop: 4 }}>Detail: {String(sp.detail)}</span>}</div>}
-        <p style={{ margin: "0 0 10px", fontSize: 14 }}>
-          The artist listens on: <strong>{artist.listen_platform === "apple" ? "Apple Music" : "Spotify"}</strong> (they choose it in their dashboard).
-        </p>
-        <div className="importgrid">
-          {sources.map((src) => (
-            <div key={src.key} className="importbox">
-              <strong>Bring songs from {src.label}</strong>
-              {!src.on ? (
-                <p style={{ margin: 0, fontSize: 14 }}>Not connected yet. Add SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET in Vercel (see setup notes).</p>
-              ) : (
-                <>
-                  {src.id && !src.search && (
-                    <form action={src.action} className="inline">
-                      {hidden}
-                      <input type="hidden" name={src.idField} value={src.id} />
-                      <button type="submit" className="small-btn small-btn--dark">Bring songs</button>
-                      <span className="muted" style={{ fontSize: 13 }}>
-                        <a href={src.link(src.id)} target="_blank" rel="noopener noreferrer">linked artist</a>
-                        {" · "}<a href={`/admin/artists/${artist.id}?${src.searchParam}=${encodeURIComponent(artist.name)}#songs`}>wrong one? search</a>
-                      </span>
-                    </form>
-                  )}
-                  {(!src.id || src.search) && (
-                    <form method="get" action={`/admin/artists/${artist.id}`} className="inline">
-                      <input name={src.searchParam} className="input" defaultValue={src.search || artist.name} aria-label={`Artist name on ${src.label}`} />
-                      <button type="submit" className="small-btn">Search</button>
-                    </form>
-                  )}
-                  {src.results && (src.results.length === 0 ? (
-                    <p style={{ margin: 0, fontSize: 14 }}>No artists found with that name. Try another spelling.</p>
-                  ) : (
-                    <ul className="checks">
-                      {src.results.map((r) => (
-                        <li key={r.id} style={{ alignItems: "center" }}>
-                          <span style={{ flexGrow: 1, fontSize: 14 }}><strong>{r.name}</strong>{r.genre && <span className="muted"> · {r.genre}</span>} · <a href={r.link} target="_blank" rel="noopener noreferrer">check</a></span>
-                          <form action={src.action}>
-                            {hidden}
-                            <input type="hidden" name={src.idField} value={r.id} />
-                            <button type="submit" className="small-btn small-btn--dark">This is them</button>
-                          </form>
-                        </li>
-                      ))}
-                    </ul>
-                  ))}
-                </>
-              )}
-            </div>
-          ))}
-        </div>
-        <ul className="checks" style={{ margin: "0 0 16px" }}>
-          {songs.map((s) => (
-            <li key={s.id} style={{ alignItems: "center" }}>
-              {s.artwork_url && <img src={s.artwork_url} alt="" width={36} height={36} style={{ borderRadius: 6, border: "1.5px solid #1E1B2E" }} />}
-              <span style={{ flexGrow: 1 }}><strong>{s.title}</strong>{s.release_date && <> · {fmtDate(s.release_date, "en")}</>}{s.spotify_url && <> · <a href={s.spotify_url} target="_blank" rel="noopener noreferrer">Spotify</a></>}{s.link && <> · <a href={s.link} target="_blank" rel="noopener noreferrer">{s.link.includes("music.apple.com") ? "Apple Music" : "link"}</a></>}</span>
-              <form action={toggleProjectSong}>
-                {hidden}
-                <input type="hidden" name="song_id" value={s.id} />
-                <input type="hidden" name="on" value={String(!s.is_project)} />
-                <button type="submit" className={s.is_project ? "small-btn small-btn--dark" : "small-btn"} title="Agency projects get their own steps and show in the artist's song menu">
-                  {s.is_project ? "★ Agency project" : "Make agency project"}
-                </button>
-              </form>
-              <Del artistId={artist.id} table="songs" id={s.id} />
-            </li>
-          ))}
-        </ul>
-        <form action={addSong} className="inline">
-          {hidden}
-          <input name="title" className="input" placeholder="Song title" aria-label="Song title" required />
-          <input name="release_date" type="date" className="input" aria-label="Release date" style={{ flex: "0 1 180px" }} />
-          <input name="link" className="input" placeholder="Spotify / YouTube link (optional)" aria-label="Link" />
-          <button type="submit" className="small-btn small-btn--dark">Add</button>
-        </form>
-      </section>
+          {sp?.imported !== undefined && (
+            <div className="alert alert--ok" role="status">Found {sp.found} songs on {sp.from === "spotify" ? "Spotify" : "Apple Music"} · {sp.imported} new added.</div>
+          )}
+          {sp?.import_error && <div className="alert" role="alert">Couldn&apos;t get the songs from {sp.import_error === "spotify" ? "Spotify" : "Apple Music"}. Try again in a moment.{sp.detail && <span className="muted" style={{ display: "block", fontSize: 13, marginTop: 4 }}>Detail: {String(sp.detail)}</span>}</div>}
+          <p style={{ margin: "0 0 10px", fontSize: 14 }}>
+            The artist listens on: <strong>{artist.listen_platform === "apple" ? "Apple Music" : "Spotify"}</strong> (they choose it in their dashboard).
+          </p>
+          <div className="importgrid">
+            {sources.map((src) => (
+              <div key={src.key} className="importbox">
+                <strong>Bring songs from {src.label}</strong>
+                {!src.on ? (
+                  <p style={{ margin: 0, fontSize: 14 }}>Not connected yet. Add SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET in Vercel (see setup notes).</p>
+                ) : (
+                  <>
+                    {src.id && !src.search && (
+                      <form action={src.action} className="inline">
+                        {hidden}
+                        <input type="hidden" name={src.idField} value={src.id} />
+                        <button type="submit" className="small-btn small-btn--dark">Bring songs</button>
+                        <span className="muted" style={{ fontSize: 13 }}>
+                          <a href={src.link(src.id)} target="_blank" rel="noopener noreferrer">linked artist</a>
+                          {" · "}<a href={open("songs", `&${src.searchParam}=${encodeURIComponent(artist.name)}`)}>wrong one? search</a>
+                        </span>
+                      </form>
+                    )}
+                    {(!src.id || src.search) && (
+                      <form method="get" action={base} className="inline">
+                        <input type="hidden" name="view" value="songs" />
+                        <input name={src.searchParam} className="input" defaultValue={src.search || artist.name} aria-label={`Artist name on ${src.label}`} />
+                        <button type="submit" className="small-btn">Search</button>
+                      </form>
+                    )}
+                    {src.results && (src.results.length === 0 ? (
+                      <p style={{ margin: 0, fontSize: 14 }}>No artists found with that name. Try another spelling.</p>
+                    ) : (
+                      <ul className="checks">
+                        {src.results.map((r) => (
+                          <li key={r.id} style={{ alignItems: "center" }}>
+                            <span style={{ flexGrow: 1, fontSize: 14 }}><strong>{r.name}</strong>{r.genre && <span className="muted"> · {r.genre}</span>} · <a href={r.link} target="_blank" rel="noopener noreferrer">check</a></span>
+                            <form action={src.action}>
+                              {hidden}
+                              <input type="hidden" name={src.idField} value={r.id} />
+                              <button type="submit" className="small-btn small-btn--dark">This is them</button>
+                            </form>
+                          </li>
+                        ))}
+                      </ul>
+                    ))}
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+          <ul className="checks" style={{ margin: "0 0 16px" }}>
+            {songs.map((s) => (
+              <li key={s.id} style={{ alignItems: "center" }}>
+                {s.artwork_url && <img src={s.artwork_url} alt="" width={36} height={36} style={{ borderRadius: 6, border: "1.5px solid #1E1B2E" }} />}
+                <span style={{ flexGrow: 1 }}><strong>{s.title}</strong>{s.release_date && <> · {fmtDate(s.release_date, "en")}</>}{s.spotify_url && <> · <a href={s.spotify_url} target="_blank" rel="noopener noreferrer">Spotify</a></>}{s.link && <> · <a href={s.link} target="_blank" rel="noopener noreferrer">{s.link.includes("music.apple.com") ? "Apple Music" : "link"}</a></>}</span>
+                <form action={toggleProjectSong}>
+                  {hidden}
+                  <input type="hidden" name="song_id" value={s.id} />
+                  <input type="hidden" name="on" value={String(!s.is_project)} />
+                  <button type="submit" className={s.is_project ? "small-btn small-btn--dark" : "small-btn"} title="Agency projects get their own steps and show in the artist's song menu">
+                    {s.is_project ? "★ Agency project" : "Make agency project"}
+                  </button>
+                </form>
+                <Del artistId={artist.id} table="songs" id={s.id} />
+              </li>
+            ))}
+          </ul>
+          <form action={addSong} className="inline">
+            {hidden}
+            <input name="title" className="input" placeholder="Song title" aria-label="Song title" required />
+            <input name="release_date" type="date" className="input" aria-label="Release date" style={{ flex: "0 1 180px" }} />
+            <input name="link" className="input" placeholder="Spotify / YouTube link (optional)" aria-label="Link" />
+            <button type="submit" className="small-btn small-btn--dark">Add</button>
+          </form>
+        </section>
+      )}
 
-      <div className="row">
+      {view === "timeline" && (
         <section className="panel panel--blue" id="timeline">
-          <h2 className="h2">Timeline</h2>
-          <ul className="checks" style={{ margin: "12px 0 16px" }}>
+          <ul className="checks" style={{ margin: "0 0 16px" }}>
             {milestones.map((m) => (
               <li key={m.id} style={{ alignItems: "center" }}>
                 <form action={toggleMilestone}>
@@ -332,6 +414,7 @@ export default async function ArtistAdmin({ params, searchParams }) {
               </li>
             ))}
           </ul>
+          {!milestones.length && <p style={{ margin: "0 0 16px", fontSize: 15 }}>No dates yet.</p>}
           <form action={addMilestone} className="inline">
             {hidden}
             <input name="happens_on" type="date" className="input" aria-label="Date" required style={{ flex: "0 1 180px" }} />
@@ -339,10 +422,16 @@ export default async function ArtistAdmin({ params, searchParams }) {
             <button type="submit" className="small-btn small-btn--dark">Add</button>
           </form>
         </section>
+      )}
 
+      {view === "notes" && (
         <section className="panel" id="notes">
-          <h2 className="h2">Notes for the artist</h2>
-          <div className="stack" style={{ gap: 12, margin: "12px 0 16px" }}>
+          <form action={addNote} className="stack" style={{ gap: 10, marginBottom: 20 }}>
+            {hidden}
+            <textarea name="body" className="input" placeholder="Write a note the artist will see…" aria-label="Note" required />
+            <button type="submit" className="small-btn small-btn--dark" style={{ alignSelf: "flex-start" }}>Post note</button>
+          </form>
+          <div className="stack" style={{ gap: 12 }}>
             {notes.map((n) => (
               <div key={n.id} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
                 <div className="anote" style={{ flexGrow: 1 }}><div className="muted" style={{ fontSize: 13 }}>{fmtDate(n.created_at, "en")}</div>{n.body}</div>
@@ -350,57 +439,54 @@ export default async function ArtistAdmin({ params, searchParams }) {
               </div>
             ))}
           </div>
-          <form action={addNote} className="stack" style={{ gap: 10 }}>
-            {hidden}
-            <textarea name="body" className="input" placeholder="Write a note the artist will see…" aria-label="Note" required />
-            <button type="submit" className="small-btn small-btn--dark" style={{ alignSelf: "flex-start" }}>Post note</button>
-          </form>
         </section>
-      </div>
+      )}
 
-
-      <section className="panel panel--lilac">
-        <h2 className="h2">Artist details</h2>
-        <form action={updateArtist} className="stack" style={{ gap: 16, marginTop: 12 }}>
-          {hidden}
-          <div className="fgrid">
-            <div className="field"><label htmlFor="ar-name">Artist name</label><input id="ar-name" name="name" className="input" defaultValue={artist.name} required /></div>
-            <div className="field"><label htmlFor="ar-email">Email <span className="muted" style={{ fontWeight: 400 }}>(needed for the invitation)</span></label><input id="ar-email" name="email" type="email" className="input" defaultValue={artist.email || ""} /></div>
-            <div className="field">
-              <label htmlFor="ar-lang">Language</label>
-              <select id="ar-lang" name="lang" className="input" defaultValue={artist.lang}><option value="es">Spanish</option><option value="en">English</option></select>
-            </div>
-            <div className="field"><label htmlFor="ar-single">Single</label><input id="ar-single" name="single_title" className="input" defaultValue={artist.single_title || ""} /></div>
-            <div className="field"><label htmlFor="ar-date">Release date</label><input id="ar-date" name="release_date" type="date" className="input" defaultValue={artist.release_date || ""} /></div>
-            <div className="field"><label htmlFor="ar-closed">Package close date</label><input id="ar-closed" name="closed_at" type="date" className="input" defaultValue={artist.closed_at || ""} /></div>
-          </div>
-          <div className="field">
-            <fieldset>
-              <legend>Packages purchased</legend>
-              <div className="opts">
-                {PACKAGES.map((p) => (
-                  <label key={p} className="opt"><input type="checkbox" name="packages" value={p} defaultChecked={(artist.packages || []).includes(p)} /> {p}</label>
-                ))}
-              </div>
-            </fieldset>
-          </div>
-          <div className="field">
-            <fieldset>
-              <legend>Monthly membership</legend>
-              <label className="opt"><input type="checkbox" name="monthly_member" defaultChecked={!!artist.monthly_member} /> Pays a monthly membership: unlocks the release calendar, the content calendar and "Your brand"</label>
-            </fieldset>
-          </div>
-          <button type="submit" className="btn btn--dark btn--sm" style={{ alignSelf: "flex-start" }}>Save details</button>
-        </form>
-        {artist.email ? (
-          <form action={resendInvite} style={{ marginTop: 16 }}>
+      {view === "details" && (
+        <section className="panel panel--lilac" id="details">
+          <form action={updateArtist} className="stack" style={{ gap: 16 }}>
             {hidden}
-            <PendingSubmit className="small-btn">{artist.user_id ? "Resend invitation" : "Send invitation"}</PendingSubmit>
+            <div className="fgrid">
+              <div className="field"><label htmlFor="ar-name">Artist name</label><input id="ar-name" name="name" className="input" defaultValue={artist.name} required /></div>
+              <div className="field"><label htmlFor="ar-email">Email <span className="muted" style={{ fontWeight: 400 }}>(needed for the invitation)</span></label><input id="ar-email" name="email" type="email" className="input" defaultValue={artist.email || ""} /></div>
+              <div className="field">
+                <label htmlFor="ar-lang">Language</label>
+                <select id="ar-lang" name="lang" className="input" defaultValue={artist.lang}><option value="es">Spanish</option><option value="en">English</option></select>
+              </div>
+              <div className="field"><label htmlFor="ar-single">Single</label><input id="ar-single" name="single_title" className="input" defaultValue={artist.single_title || ""} /></div>
+              <div className="field"><label htmlFor="ar-date">Release date</label><input id="ar-date" name="release_date" type="date" className="input" defaultValue={artist.release_date || ""} /></div>
+              <div className="field"><label htmlFor="ar-closed">Package close date</label><input id="ar-closed" name="closed_at" type="date" className="input" defaultValue={artist.closed_at || ""} /></div>
+            </div>
+            <div className="field">
+              <fieldset>
+                <legend>Packages purchased</legend>
+                <div className="opts">
+                  {PACKAGES.map((p) => (
+                    <label key={p} className="opt"><input type="checkbox" name="packages" value={p} defaultChecked={(artist.packages || []).includes(p)} /> {p}</label>
+                  ))}
+                </div>
+              </fieldset>
+            </div>
+            <div className="field">
+              <fieldset>
+                <legend>Monthly membership</legend>
+                <label className="opt"><input type="checkbox" name="monthly_member" defaultChecked={!!artist.monthly_member} /> Pays a monthly membership: unlocks the release calendar, the content calendar and "Your brand"</label>
+              </fieldset>
+            </div>
+            <button type="submit" className="btn btn--dark btn--sm" style={{ alignSelf: "flex-start" }}>Save details</button>
           </form>
-        ) : (
-          <p className="muted" style={{ margin: "16px 0 0", fontSize: 14 }}>Add the artist&apos;s email above and save to be able to send them an invitation.</p>
-        )}
-      </section>
+          {artist.email ? (
+            <form action={resendInvite} style={{ marginTop: 16 }}>
+              {hidden}
+              <PendingSubmit className="small-btn">{artist.user_id ? "Resend invitation" : "Send invitation"}</PendingSubmit>
+            </form>
+          ) : (
+            <p className="muted" style={{ margin: "16px 0 0", fontSize: 14 }}>Add the artist&apos;s email above and save to be able to send them an invitation.</p>
+          )}
+        </section>
+      )}
+
+      {view && <a href={base} className="small-btn" style={{ alignSelf: "flex-start", textDecoration: "none", display: "inline-flex", alignItems: "center" }}>← Back to all boxes</a>}
     </AdminShell>
   );
 }

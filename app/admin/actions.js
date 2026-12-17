@@ -100,13 +100,13 @@ export async function resendInvite(formData) {
   const admin = supabaseAdmin();
   const id = str(formData, "artist_id", 60);
   const { data: artist } = await admin.from("artists").select("id, email, lang, name, packages").eq("id", id).single();
-  if (!artist?.email) redirect(`/admin/artists/${id}?ok=no_email`);
+  if (!artist?.email) redirect(`/admin/artists/${id}?view=details&ok=no_email`);
   const res = await invite(artist.email, artist.lang, artist.name, artist.packages);
   if (res.userId) {
     await admin.from("profiles").upsert({ id: res.userId, role: "artist", artist_id: artist.id });
     await admin.from("artists").update({ user_id: res.userId }).eq("id", artist.id);
   }
-  redirect(`/admin/artists/${id}?ok=${res.userId ? "invited" : "invite_failed"}`);
+  redirect(`/admin/artists/${id}?view=details&ok=${res.userId ? "invited" : "invite_failed"}`);
 }
 
 export async function updateArtist(formData) {
@@ -126,7 +126,7 @@ export async function updateArtist(formData) {
     })
     .eq("id", id);
   revalidatePath(`/admin/artists/${id}`);
-  redirect(`/admin/artists/${id}?ok=saved`);
+  redirect(`/admin/artists/${id}?view=details&ok=saved`);
 }
 
 export async function updateSteps(formData) {
@@ -147,7 +147,7 @@ export async function updateSteps(formData) {
   revalidatePath(`/admin/artists/${id}`);
   revalidatePath("/dashboard/astro");
   if (str(formData, "back", 20) === "astro") redirect(`/admin/artists/${id}/astro?ok=saved#brand`);
-  redirect(`/admin/artists/${id}?ok=saved${song ? `&song=${song}` : ""}#steps`);
+  redirect(`/admin/artists/${id}?view=steps&ok=saved${song ? `&song=${song}` : ""}`);
 }
 
 // Turn a song into an agency project (it gets its own step list) or back.
@@ -160,7 +160,7 @@ export async function toggleProjectSong(formData) {
   if (on) await ensureSteps(supabase, id, songId);
   revalidatePath(`/admin/artists/${id}`);
   revalidatePath("/dashboard");
-  redirect(`/admin/artists/${id}${on ? `?song=${songId}` : ""}#songs`);
+  redirect(`/admin/artists/${id}?view=songs${on ? `&song=${songId}` : ""}`);
 }
 
 export async function addNextStep(formData) {
@@ -168,14 +168,14 @@ export async function addNextStep(formData) {
   const id = str(formData, "artist_id", 60);
   const body = str(formData, "body", 500);
   if (body) await supabase.from("next_steps").insert({ artist_id: id, owner: formData.get("owner") === "artist" ? "artist" : "agency", body });
-  redirect(`/admin/artists/${id}#next`);
+  redirect(`/admin/artists/${id}?view=next`);
 }
 
 export async function toggleNextStep(formData) {
   const supabase = await requireAdmin();
   const id = str(formData, "artist_id", 60);
   await supabase.from("next_steps").update({ done: formData.get("done") === "true" }).eq("id", str(formData, "id", 60));
-  redirect(`/admin/artists/${id}#next`);
+  redirect(`/admin/artists/${id}?view=next`);
 }
 
 export async function addNote(formData) {
@@ -183,7 +183,7 @@ export async function addNote(formData) {
   const id = str(formData, "artist_id", 60);
   const body = str(formData, "body", 2000);
   if (body) await supabase.from("notes").insert({ artist_id: id, body });
-  redirect(`/admin/artists/${id}#notes`);
+  redirect(`/admin/artists/${id}?view=notes`);
 }
 
 export async function addMilestone(formData) {
@@ -192,7 +192,7 @@ export async function addMilestone(formData) {
   const body = str(formData, "body", 300);
   const date = str(formData, "happens_on", 10);
   if (body && date) await supabase.from("milestones").insert({ artist_id: id, body, happens_on: date });
-  redirect(`/admin/artists/${id}#timeline`);
+  redirect(`/admin/artists/${id}?view=timeline`);
 }
 
 export async function addSong(formData) {
@@ -202,14 +202,14 @@ export async function addSong(formData) {
   if (title) {
     await supabase.from("songs").insert({ artist_id: id, title, release_date: str(formData, "release_date", 10) || null, link: cleanUrl(formData.get("link")) || null });
   }
-  redirect(`/admin/artists/${id}#songs`);
+  redirect(`/admin/artists/${id}?view=songs`);
 }
 
 export async function toggleMilestone(formData) {
   const supabase = await requireAdmin();
   const id = str(formData, "artist_id", 60);
   await supabase.from("milestones").update({ done: formData.get("done") === "true" }).eq("id", str(formData, "id", 60));
-  redirect(`/admin/artists/${id}#timeline`);
+  redirect(`/admin/artists/${id}?view=timeline`);
 }
 
 // ---------- Payments (the artist sees them under "Your payments") ----------
@@ -222,7 +222,7 @@ export async function addPayment(formData) {
   if (description && Number.isFinite(amount)) {
     await supabase.from("payments").insert({ artist_id: id, description, amount, due_on: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null });
   }
-  redirect(`/admin/artists/${id}#payments`);
+  redirect(`/admin/artists/${id}?view=payments`);
 }
 
 export async function togglePayment(formData) {
@@ -244,11 +244,11 @@ export async function togglePayment(formData) {
           await admin.from("profiles").upsert({ id: res.userId, role: "artist", artist_id: artist.id });
           await admin.from("artists").update({ user_id: res.userId }).eq("id", artist.id);
         }
-        redirect(`/admin/artists/${id}?ok=${res.userId ? "paid_invited" : "invite_failed"}#payments`);
+        redirect(`/admin/artists/${id}?view=payments&ok=${res.userId ? "paid_invited" : "invite_failed"}`);
       }
     }
   }
-  redirect(`/admin/artists/${id}#payments`);
+  redirect(`/admin/artists/${id}?view=payments`);
 }
 
 // Delete a row from one of the artist's lists.
@@ -263,7 +263,8 @@ export async function deleteItem(formData) {
     if (data?.path) await supabaseAdmin().storage.from("artist-files").remove([data.path]);
   }
   await supabase.from(table).delete().eq("id", itemId).eq("artist_id", id);
-  redirect(`/admin/artists/${id}`);
+  const VIEW = { next_steps: "next", notes: "notes", milestones: "timeline", artist_files: "files", songs: "songs", payments: "payments" };
+  redirect(`/admin/artists/${id}?view=${VIEW[table]}`);
 }
 
 // Files go straight from the browser to storage (no size limit from the website server).
@@ -331,18 +332,18 @@ export async function importAppleSongs(formData) {
   const supabase = await requireAdmin();
   const id = str(formData, "artist_id", 60);
   const appleId = str(formData, "apple_artist_id", 20).replace(/\D/g, "");
-  if (!appleId) redirect(`/admin/artists/${id}?import_error=apple#songs`);
+  if (!appleId) redirect(`/admin/artists/${id}?view=songs&import_error=apple`);
   let songs;
   try {
     songs = await appleArtistSongs(appleId);
   } catch (e) {
-    redirect(`/admin/artists/${id}?import_error=apple&detail=${encodeURIComponent(String(e?.message || e).slice(0, 160))}#songs`);
+    redirect(`/admin/artists/${id}?view=songs&import_error=apple&detail=${encodeURIComponent(String(e?.message || e).slice(0, 160))}`);
   }
   await supabase.from("artists").update({ apple_artist_id: appleId }).eq("id", id);
   const added = await mergeSongs(supabase, id, songs);
   revalidatePath(`/admin/artists/${id}`);
   revalidatePath("/dashboard");
-  redirect(`/admin/artists/${id}?imported=${added}&found=${songs.length}&from=apple#songs`);
+  redirect(`/admin/artists/${id}?view=songs&imported=${added}&found=${songs.length}&from=apple`);
 }
 
 // Same, from Spotify (needs the Spotify app keys in Vercel).
@@ -350,18 +351,18 @@ export async function importSpotifySongs(formData) {
   const supabase = await requireAdmin();
   const id = str(formData, "artist_id", 60);
   const spId = str(formData, "spotify_artist_id", 40).replace(/[^A-Za-z0-9]/g, "");
-  if (!spId || !spotifyConfigured()) redirect(`/admin/artists/${id}?import_error=spotify#songs`);
+  if (!spId || !spotifyConfigured()) redirect(`/admin/artists/${id}?view=songs&import_error=spotify`);
   let songs;
   try {
     songs = await spotifyArtistSongs(spId);
   } catch (e) {
-    redirect(`/admin/artists/${id}?import_error=spotify&detail=${encodeURIComponent(String(e?.message || e).slice(0, 160))}#songs`);
+    redirect(`/admin/artists/${id}?view=songs&import_error=spotify&detail=${encodeURIComponent(String(e?.message || e).slice(0, 160))}`);
   }
   await supabase.from("artists").update({ spotify_artist_id: spId }).eq("id", id);
   const added = await mergeSongs(supabase, id, songs);
   revalidatePath(`/admin/artists/${id}`);
   revalidatePath("/dashboard");
-  redirect(`/admin/artists/${id}?imported=${added}&found=${songs.length}&from=spotify#songs`);
+  redirect(`/admin/artists/${id}?view=songs&imported=${added}&found=${songs.length}&from=spotify`);
 }
 
 // ---------- New requests ("Find your package") ----------

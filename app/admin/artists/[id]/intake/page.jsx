@@ -23,7 +23,7 @@ export default async function AdminIntake({ params, searchParams }) {
 
   return (
     <AdminShell>
-      <a href={`/admin/artists/${artist.id}#intake`}>← Back to {artist.name}</a>
+      <a href={`/admin/artists/${artist.id}`}>← Back to {artist.name}</a>
       <div>
         <div className="kicker">{artist.intake_done_at ? "edit answers" : "fill in for the artist"}</div>
         <h1 className="h1">Launchpad questionnaire · {artist.name}</h1>

@@ -41,7 +41,7 @@ export async function acceptQuote(token, choice, name, agreed) {
   if (!pk.includes("Launchpad")) await admin.from("artists").update({ packages: [...pk, "Launchpad"] }).eq("id", r.artist.id);
 
   const link = `${SITE_URL()}/quote/${token}`;
-  const adminLink = `${SITE_URL()}/admin/artists/${r.artist.id}#pricing`;
+  const adminLink = `${SITE_URL()}/admin/artists/${r.artist.id}?view=pricing`;
   await Promise.all([
     sendEmail({ to: ADMIN_EMAIL(), ...acceptedAdminEmail({ snap: r.snap, artistName: r.artist.name, choice, signer, adminLink }) }),
     r.artist.email

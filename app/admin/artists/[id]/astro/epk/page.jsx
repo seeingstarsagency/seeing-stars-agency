@@ -100,7 +100,7 @@ export default async function Epk({ params, searchParams }) {
                     {listenUrl ? <a href={listenUrl} target="_blank" rel="noopener noreferrer" className="ep-listen">{t.listen} →</a> : <span className="ep-listen">{t.listen} →</span>}
                   </div>
                 </div>
-              ) : <Need what="a song (add it in the artist's Songs)" href={`/admin/artists/${artist.id}#songs`} />}
+              ) : <Need what="a song (add it in the artist's Songs)" href={`/admin/artists/${artist.id}?view=songs`} />}
             </div>
             <div className="ep-card">
               <p className="bg-label">{t.numbers}</p>
