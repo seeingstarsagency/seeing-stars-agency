@@ -60,8 +60,7 @@ export default function PriceCalculator({ artistId, artistName = "", hasEmail = 
     setBusy(false);
     if (res.error) return setMsg({ bad: true, text: "Could not add the payments: " + res.error });
     toastAfterReload(halves ? "2 installments added to Payments ✓" : "Payment added ✓");
-    window.location.hash = "payments";
-    window.location.reload();
+    window.location.href = `/admin/artists/${artistId}?view=payments`;
   }
 
   const groups = quoteGroups(q, c);

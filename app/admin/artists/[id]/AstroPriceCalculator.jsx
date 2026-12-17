@@ -53,7 +53,7 @@ export default function AstroPriceCalculator({ artistId, artistName = "", initia
     setBusy(false);
     if (res.error) return setMsg({ bad: true, text: "Could not add the payments: " + res.error });
     toastAfterReload(halves ? "2 Astro installments added to Payments ✓" : "Astro payment added ✓");
-    window.location.href = `/admin/artists/${artistId}#payments`;
+    window.location.href = `/admin/artists/${artistId}?view=payments`;
   }
 
   const [copied, setCopied] = useState(false);
