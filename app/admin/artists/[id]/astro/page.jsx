@@ -10,8 +10,6 @@ import { updateSteps } from "../../../actions";
 import Editor from "../../../../brandbook/Editor";
 import AstroHeader from "../AstroHeader";
 import DnaSteps from "./DnaSteps";
-import AstroPriceCalculator from "../AstroPriceCalculator";
-import { astroStartingQuote, normalizeAstroQuote } from "../../../../../lib/astro-pricing";
 
 export const metadata = { title: "Astro · Admin | Seeing Stars Agency" };
 export const dynamic = "force-dynamic";
@@ -36,7 +34,7 @@ export default async function AdminAstro({ params, searchParams }) {
   return (
     <AdminShell>
       <AstroHeader artist={artist} photoUrl={photoUrl} />
-      <p className="lead" style={{ margin: 0 }}>The brand steps, the brandbook, the EPK and the Astro price. The artist only sees the pages you mark as shown.</p>
+      <p className="lead" style={{ margin: 0 }}>The brand steps, the brandbook and the EPK. The artist only sees the pages you mark as shown.</p>
       {sp?.ok && OK_MSG[sp.ok] && <div className="alert alert--ok" role="status">{OK_MSG[sp.ok]}</div>}
       {!hasAstro && (
         <div className="alert" role="status">
@@ -91,20 +89,6 @@ export default async function AdminAstro({ params, searchParams }) {
             initialUrls={epk.urls}
           />
         )}
-      </section>
-      <section className="panel" id="astro-price">
-        <h2 className="h2">Astro price</h2>
-        <p style={{ margin: "0 0 16px", fontSize: 15 }}>
-          Only you see this. Untick what the artist already has (the first version already leaves out what their brand steps mark as done), adjust the prices and save. Each artist keeps their own Astro quote.
-        </p>
-        <AstroPriceCalculator
-          artistId={artist.id}
-          artistName={artist.name}
-          initial={normalizeAstroQuote(artist.astro_quote, astroStartingQuote(rows))}
-          savedAt={artist.astro_quote_updated_at || null}
-          saved={!!artist.astro_quote}
-          lang={artist.lang}
-        />
       </section>
     </AdminShell>
   );
