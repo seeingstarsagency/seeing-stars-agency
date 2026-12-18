@@ -45,6 +45,7 @@ export const OK_MSG = {
   invite_failed: "The artist was created, but the invitation failed (does that email already have an account?). You can resend it below.",
   saved: "Changes saved.",
   song_added: "Song added. It now has its own steps below.",
+  song_deleted: "Song deleted, with its steps.",
   uploaded: "File uploaded.",
   paid_invited: "Payment marked as paid. Their quote was accepted, so we sent them the dashboard invitation.",
   intake: "Questionnaire saved. The starting point and progress were updated from the answers.",

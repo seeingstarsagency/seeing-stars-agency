@@ -290,6 +290,9 @@ export async function deleteItem(formData) {
     if (data?.path) await supabaseAdmin().storage.from("artist-files").remove([data.path]);
   }
   await supabase.from(table).delete().eq("id", itemId).eq("artist_id", id);
+  revalidatePath("/dashboard");
+  const back = str(formData, "back", 40);
+  if (table === "songs" && back.startsWith("steps:")) redirect(`/admin/artists/${id}?view=steps&pkg=${encodeURIComponent(back.slice(6))}&ok=song_deleted`);
   const VIEW = { next_steps: "next", notes: "notes", milestones: "timeline", artist_files: "files", songs: "songs", payments: "payments" };
   redirect(`/admin/artists/${id}?view=${VIEW[table]}`);
 }

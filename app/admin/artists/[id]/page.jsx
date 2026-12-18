@@ -1,4 +1,5 @@
 import PendingSubmit from "../../PendingSubmit";
+import ConfirmSubmit from "../../ConfirmSubmit";
 import { notFound } from "next/navigation";
 import { AdminShell, requireAdminPage, OK_MSG } from "../../shell";
 import { loadArtist } from "../../../../lib/artist-data";
@@ -230,6 +231,17 @@ export default async function ArtistAdmin({ params, searchParams }) {
                 <PendingSubmit className="btn btn--dark btn--sm" pendingText="Adding…">Add song</PendingSubmit>
               </form>
             </section>
+          )}
+
+          {songTab && song && (
+            <form action={deleteItem} className="inline" style={{ justifyContent: "space-between", border: "1.5px solid #1E1B2E", borderRadius: 14, padding: "10px 14px", background: "#fff" }}>
+              <input type="hidden" name="artist_id" value={artist.id} />
+              <input type="hidden" name="table" value="songs" />
+              <input type="hidden" name="id" value={song.id} />
+              <input type="hidden" name="back" value={`steps:${pkgTab}`} />
+              <span style={{ fontSize: 15 }}>Working on: <strong>{song.title}</strong>{(!song.release_date || song.release_date > todayIso) ? " · unreleased" : ""}</span>
+              <ConfirmSubmit className="small-btn small-btn--danger" message={`Delete "${song.title}" from ${artist.name}? Its steps are deleted too. This can't be undone.`}>Delete this song</ConfirmSubmit>
+            </form>
           )}
 
           <section className="panel" id="steps">
