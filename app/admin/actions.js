@@ -230,7 +230,9 @@ export async function togglePayment(formData) {
   const id = str(formData, "artist_id", 60);
   const paid = formData.get("paid") === "true";
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-  await supabase.from("payments").update({ status: paid ? "paid" : "pending", paid_on: paid ? today : null }).eq("id", str(formData, "id", 60)).eq("artist_id", id);
+  const picked = str(formData, "paid_on", 10);
+  const paidOn = /^\d{4}-\d{2}-\d{2}$/.test(picked) ? picked : today;
+  await supabase.from("payments").update({ status: paid ? "paid" : "pending", paid_on: paid ? paidOn : null }).eq("id", str(formData, "id", 60)).eq("artist_id", id);
   revalidatePath("/dashboard");
   // An artist who accepted their quote gets the dashboard invitation when their first payment comes in.
   if (paid) {
@@ -249,6 +251,18 @@ export async function togglePayment(formData) {
     }
   }
   redirect(`/admin/artists/${id}?view=payments`);
+}
+
+// Change the day a payment came in (it may have been paid before it was marked here).
+export async function setPaymentDate(formData) {
+  const supabase = await requireAdmin();
+  const id = str(formData, "artist_id", 60);
+  const date = str(formData, "paid_on", 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    await supabase.from("payments").update({ paid_on: date }).eq("id", str(formData, "id", 60)).eq("artist_id", id).eq("status", "paid");
+  }
+  revalidatePath("/dashboard");
+  redirect(`/admin/artists/${id}?view=payments&ok=saved`);
 }
 
 // Delete a row from one of the artist's lists.
