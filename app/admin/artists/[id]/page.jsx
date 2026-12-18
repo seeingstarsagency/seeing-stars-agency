@@ -1,8 +1,10 @@
 import PendingSubmit from "../../PendingSubmit";
+import ConfirmSubmit from "../../ConfirmSubmit";
 import { notFound } from "next/navigation";
 import { AdminShell, requireAdminPage, OK_MSG } from "../../shell";
 import { loadArtist } from "../../../../lib/artist-data";
-import { PACKAGES, STATUS, SONG_PILLARS, rowsInPlan, summarize } from "../../../../lib/steps";
+import { PACKAGES, STATUS, SONG_PILLARS, rowsInPlan, summarize, stepPackage } from "../../../../lib/steps";
+import { ensureSteps } from "../../../../lib/steps-db";
 import { songScope } from "../../../../lib/song-scope";
 import { ProgressSummary, StepsTable } from "../../../progress";
 import { fmtDate } from "../../../ui";
@@ -41,6 +43,10 @@ export default async function ArtistAdmin({ params, searchParams }) {
   const { supabase } = await requireAdminPage();
   const { id } = await params;
   const sp = await searchParams;
+  // Packages gain steps over time: make sure this artist has a row for every one (no-op when nothing is missing).
+  await ensureSteps(supabase, id, null);
+  const { data: projectSongs } = await supabase.from("songs").select("id").eq("artist_id", id).eq("is_project", true);
+  for (const p of projectSongs || []) await ensureSteps(supabase, id, p.id);
   const data = await loadArtist(supabase, id);
   if (!data) notFound();
   const { artist, rows, next, notes, milestones, files, songs, photoUrl, payments } = data;
@@ -136,6 +142,19 @@ export default async function ArtistAdmin({ params, searchParams }) {
         summary: "Summary of everything we did together." },
     ] },
   ];
+  // Steps: one tab per package the artist bought (all four if none is set yet).
+  const pkgTabs = (artist.packages || []).length ? PACKAGES.filter((k) => artist.packages.includes(k)) : PACKAGES;
+  const pkgTab = pkgTabs.includes(sp?.pkg) ? sp.pkg : pkgTabs[0];
+  const songTab = pkgTab === "Launchpad" || pkgTab === "Comet";
+  const inTab = (r) => stepPackage(r.step_key) === pkgTab;
+  const tabSongRows = songRows.filter(inTab);
+  const tabArtistRows = artistRows.filter((r) => inTab(r) && !(pkgTab === "Launchpad" && tabSongRows.some((x) => x.id === r.id)));
+  const PKG_LEAD = {
+    Launchpad: "Everything a release needs: essentials, rights, distribution and memberships.",
+    Astro: "Branding: name, logo, look, photos, bio and EPK.",
+    Comet: "Content and campaign for each song.",
+    Orbit: "Monthly guidance: plans, metrics, opportunities and booking.",
+  };
   const TITLES = { steps: "Steps", next: "Next steps", songs: "Songs", timeline: "Timeline", pricing: "Launchpad price", payments: "Payments", notes: "Notes for the artist", files: "Files", details: "Artist details" };
 
   return (
@@ -175,12 +194,12 @@ export default async function ArtistAdmin({ params, searchParams }) {
             rows={rowsInPlan(allRows, artist.packages, artist.monthly_member)}
             lang="en"
             id="progress"
-            aside={projects.length > 0 && (
+            aside={songTab && projects.length > 0 && (
               <div className="stepsong">
                 <SongPicker
                   songs={projects.map((p) => ({ id: p.id, title: !p.release_date || p.release_date > todayIso ? `${p.title} · unreleased` : p.title, open: true }))}
                   value={song?.id}
-                  base={open("steps")}
+                  base={open("steps", `&pkg=${pkgTab}`)}
                   label="Song"
                   lockedNote=""
                   chooseLabel="Choose a song"
@@ -189,37 +208,69 @@ export default async function ArtistAdmin({ params, searchParams }) {
             )}
           />
 
-          <section className="panel panel--yellow" aria-labelledby="addsong-title">
-            <h2 className="h2" id="addsong-title">Add a song to work on</h2>
-            <p style={{ margin: "0 0 12px", fontSize: 15 }}>For songs that aren&apos;t out yet too. The song gets its own steps, and you can pick it in the Song menu.</p>
-            <form action={addProjectSong} className="inline">
-              {hidden}
-              <input name="title" className="input" placeholder="Song title" aria-label="Song title" required style={{ flex: "2 1 240px" }} />
-              <label className="paydate">Planned release <span className="muted" style={{ fontWeight: 400 }}>(optional)</span>
-                <input name="release_date" type="date" className="input" />
-              </label>
-              <PendingSubmit className="btn btn--dark btn--sm" pendingText="Adding…">Add song</PendingSubmit>
+          <nav className="pkgtabs" aria-label="Packages">
+            {pkgTabs.map((k) => (
+              <a key={k} href={open("steps", `&pkg=${k}${song ? `&song=${song.id}` : ""}`)} className={k === pkgTab ? "pkgtab pkgtab--on" : "pkgtab"} aria-current={k === pkgTab ? "page" : undefined}>{k}</a>
+            ))}
+          </nav>
+          {!(artist.packages || []).length && (
+            <p style={{ margin: 0, fontSize: 15 }}>No package chosen yet, so all four are shown. Pick the packages in <a href={open("details")}>Artist details</a> to show only theirs.</p>
+          )}
+
+          {songTab && (
+            <section className="panel panel--yellow" aria-labelledby="addsong-title">
+              <h2 className="h2" id="addsong-title">Add a song to work on</h2>
+              <p style={{ margin: "0 0 12px", fontSize: 15 }}>For songs that aren&apos;t out yet too. The song gets its own steps, and you can pick it in the Song menu.</p>
+              <form action={addProjectSong} className="inline">
+                {hidden}
+                <input type="hidden" name="pkg" value={pkgTab} />
+                <input name="title" className="input" placeholder="Song title" aria-label="Song title" required style={{ flex: "2 1 240px" }} />
+                <label className="paydate">Planned release <span className="muted" style={{ fontWeight: 400 }}>(optional)</span>
+                  <input name="release_date" type="date" className="input" />
+                </label>
+                <PendingSubmit className="btn btn--dark btn--sm" pendingText="Adding…">Add song</PendingSubmit>
+              </form>
+            </section>
+          )}
+
+          {songTab && song && (
+            <form action={deleteItem} className="inline" style={{ justifyContent: "space-between", border: "1.5px solid #1E1B2E", borderRadius: 14, padding: "10px 14px", background: "#fff" }}>
+              <input type="hidden" name="artist_id" value={artist.id} />
+              <input type="hidden" name="table" value="songs" />
+              <input type="hidden" name="id" value={song.id} />
+              <input type="hidden" name="back" value={`steps:${pkgTab}`} />
+              <span style={{ fontSize: 15 }}>Working on: <strong>{song.title}</strong>{(!song.release_date || song.release_date > todayIso) ? " · unreleased" : ""}</span>
+              <ConfirmSubmit className="small-btn small-btn--danger" message={`Delete "${song.title}" from ${artist.name}? Its steps are deleted too. This can't be undone.`}>Delete this song</ConfirmSubmit>
             </form>
-          </section>
+          )}
 
           <section className="panel" id="steps">
             <div className="steps__head">
               <div>
-                <h2 className="h2">Steps</h2>
-                <p style={{ margin: 0, fontSize: 15 }}>Change the status and click "Save steps". Marking "Done together" saves the date for the report.</p>
+                <h2 className="h2">{pkgTab} steps</h2>
+                <p style={{ margin: 0, fontSize: 15 }}>{PKG_LEAD[pkgTab]} Change the status and click "Save steps". Marking "Done together" saves the date for the report.</p>
               </div>
             </div>
             <form action={updateSteps} className="stack">
               {hidden}
               <input type="hidden" name="song" value={song?.id || ""} />
-              <h3 className="h3" style={{ margin: "4px 0 0" }}>{song ? `Song · ${song.title}` : "Song steps"}</h3>
-              {songRows.length ? (
-                <StepsTable rows={songRows} lang="en" pillars={SONG_PILLARS} renderStatus={statusSelect} />
-              ) : (
-                <p style={{ margin: 0, fontSize: 15 }}>No song to work on yet. Add one above, or in <a href={open("songs")}>Songs</a> mark a song as &ldquo;Agency project&rdquo;.</p>
+              <input type="hidden" name="pkg" value={pkgTab} />
+              {songTab && (
+                <>
+                  <h3 className="h3" style={{ margin: "4px 0 0" }}>{song ? `Song · ${song.title}` : "Song steps"}</h3>
+                  {tabSongRows.length ? (
+                    <StepsTable rows={tabSongRows} lang="en" pillars={SONG_PILLARS} renderStatus={statusSelect} />
+                  ) : (
+                    <p style={{ margin: 0, fontSize: 15 }}>No song to work on yet. Add one above, or in <a href={open("songs")}>Songs</a> mark a song as &ldquo;Agency project&rdquo;.</p>
+                  )}
+                </>
               )}
-              <h3 className="h3" style={{ margin: "12px 0 0" }}>Once per artist · memberships and brand</h3>
-              <StepsTable rows={artistRows} lang="en" pillars={["membership", "brand"]} renderStatus={statusSelect} />
+              {tabArtistRows.length > 0 && (
+                <>
+                  {songTab && <h3 className="h3" style={{ margin: "12px 0 0" }}>Once per artist</h3>}
+                  <StepsTable rows={tabArtistRows} lang="en" pillars={["essentials", "membership", "brand", "orbit"]} renderStatus={statusSelect} />
+                </>
+              )}
               <button type="submit" className="btn btn--dark btn--sm" style={{ alignSelf: "flex-start" }}>Save steps</button>
             </form>
           </section>
