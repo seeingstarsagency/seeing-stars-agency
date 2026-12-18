@@ -269,7 +269,7 @@ create index if not exists payments_artist on public.payments(artist_id, due_on)
 alter table public.payments enable row level security;
 create policy "read own" on public.payments for select using (artist_id = public.my_artist_id());
 create policy "admin all" on public.payments for all using (public.is_admin()) with check (public.is_admin());
-grant select on public.payments to authenticated;
+grant select, insert, update, delete on public.payments to authenticated;
 grant all on public.payments to service_role;
 
 -- ============ HELP MESSAGES ============

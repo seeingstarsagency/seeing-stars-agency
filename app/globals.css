@@ -1426,3 +1426,5 @@ button.btn { cursor: pointer; }
 .payrow--paid { background: #fffbe9; }
 .paytag { font-size: 13px; font-weight: 700; border-radius: 999px; padding: 4px 10px; background: #fce4ef; border: 1.5px solid var(--ink); white-space: nowrap; }
 .paytag--paid { background: #f2c94c; }
+.paydate { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+.paydate .input { width: auto; min-height: 40px; padding: 6px 10px; font-size: 14px; }

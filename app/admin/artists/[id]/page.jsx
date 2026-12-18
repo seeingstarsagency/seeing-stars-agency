@@ -21,7 +21,7 @@ import { spotifyConfigured } from "../../../../lib/env";
 import {
   updateArtist, updateSteps, addNextStep, toggleNextStep, addNote, addMilestone,
   toggleMilestone, deleteItem, resendInvite, addSong, importAppleSongs, importSpotifySongs, toggleProjectSong,
-  addPayment, togglePayment,
+  addPayment, togglePayment, setPaymentDate,
 } from "../../actions";
 
 function Del({ artistId, table, id }) {
@@ -296,16 +296,34 @@ export default async function ArtistAdmin({ params, searchParams }) {
                     <strong>{money(p.amount)}</strong> · {p.description}
                     <span className="muted" style={{ display: "block", fontSize: 13 }}>{p.due_on ? `Due ${p.due_on}` : "No due date"}{isPaid && p.paid_on ? ` · paid on ${p.paid_on}` : ""}</span>
                   </span>
-                  <form action={togglePayment}>
-                    {hidden}
-                    <input type="hidden" name="id" value={p.id} />
-                    <input type="hidden" name="paid" value={String(!isPaid)} />
-                    {isPaid ? (
-                      <PendingSubmit className="small-btn" pendingText="Saving…">Undo: mark as not paid</PendingSubmit>
-                    ) : (
+                  {isPaid ? (
+                    <>
+                      <form action={setPaymentDate} className="inline" style={{ gap: 8 }}>
+                        {hidden}
+                        <input type="hidden" name="id" value={p.id} />
+                        <label className="paydate">Paid on
+                          <input name="paid_on" type="date" className="input" defaultValue={p.paid_on || todayIso} max={todayIso} required />
+                        </label>
+                        <PendingSubmit className="small-btn" pendingText="Saving…">Save date</PendingSubmit>
+                      </form>
+                      <form action={togglePayment}>
+                        {hidden}
+                        <input type="hidden" name="id" value={p.id} />
+                        <input type="hidden" name="paid" value="false" />
+                        <PendingSubmit className="small-btn" pendingText="Saving…">Undo: not paid</PendingSubmit>
+                      </form>
+                    </>
+                  ) : (
+                    <form action={togglePayment} className="inline" style={{ gap: 8 }}>
+                      {hidden}
+                      <input type="hidden" name="id" value={p.id} />
+                      <input type="hidden" name="paid" value="true" />
+                      <label className="paydate">Paid on
+                        <input name="paid_on" type="date" className="input" defaultValue={todayIso} max={todayIso} required />
+                      </label>
                       <PendingSubmit className="btn btn--dark btn--sm" pendingText="Saving…">Mark as paid</PendingSubmit>
-                    )}
-                  </form>
+                    </form>
+                  )}
                   <Del artistId={artist.id} table="payments" id={p.id} />
                 </li>
               );
