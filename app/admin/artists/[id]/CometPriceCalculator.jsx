@@ -132,8 +132,8 @@ export default function CometPriceCalculator({ artistId, artistName = "", initia
                   <button type="button" className="small-btn" onClick={() => update((n) => { n.stages.splice(i, 1); })}>Remove</button>
                 </div>
                 <div className="inline" style={{ gap: 8 }}>
-                  <input style={{ ...textInput, flex: "2 1 200px" }} aria-label="Release" placeholder='Release, e.g. "Fever Dream" or Single 3' value={s.label} maxLength={80} onChange={(e) => setStage(i, "label", e.target.value)} />
-                  <input style={{ ...textInput, flex: "1 1 120px" }} aria-label="When" placeholder="When, e.g. Jan 29" value={s.when} maxLength={40} onChange={(e) => setStage(i, "when", e.target.value)} />
+                  <input style={{ ...textInput, flex: "2 1 200px" }} aria-label="Release" placeholder="Release, e.g. song title or Single 2" value={s.label} maxLength={80} onChange={(e) => setStage(i, "label", e.target.value)} />
+                  <input style={{ ...textInput, flex: "1 1 120px" }} aria-label="When" placeholder="When, e.g. Mar 14" value={s.when} maxLength={40} onChange={(e) => setStage(i, "when", e.target.value)} />
                 </div>
                 <div className="muted" style={{ fontSize: 13 }}>{P.admin} <em>About {P.hours} h of your time.</em></div>
                 <div className="inline" style={{ gap: 8, fontSize: 14, alignItems: "center" }}>
@@ -146,7 +146,7 @@ export default function CometPriceCalculator({ artistId, artistName = "", initia
             );
           })}
           <div className="inline" style={{ gap: 8 }}>
-            <button type="button" className="small-btn" onClick={() => update((n) => { n.stages.push(cometStage(n.stages.length ? "full" : "mini", n.stages.length ? "" : firstRelease)); })}>+ Add a release</button>
+            <button type="button" className="small-btn" onClick={() => update((n) => { n.stages.push(cometStage(n.stages.length ? "full" : "mini", n.stages.length ? `Release ${n.stages.length + 1}` : firstRelease || "Release 1")); })}>+ Add a release</button>
             <button type="button" className="small-btn" onClick={() => update((n) => { n.stages.push(cometStage("orbit", "Monthly check-ins · 3 months")); })}>+ Add Orbit check-ins</button>
           </div>
         </div>
@@ -186,7 +186,7 @@ export default function CometPriceCalculator({ artistId, artistName = "", initia
           )}
           <div className="field">
             <label htmlFor="comet-quote-note">Notes for this artist (internal)</label>
-            <textarea id="comet-quote-note" className="input" style={{ minHeight: 70 }} value={q.note} placeholder="e.g. budget $1,500 to $2,000; lowest for Mini is $175 (smaller version)" onChange={(e) => { const v = e.target.value; update((n) => { n.note = v; }); }} />
+            <textarea id="comet-quote-note" className="input" style={{ minHeight: 70 }} value={q.note} placeholder="e.g. their budget, what they already film themselves, the lowest price you'd accept" onChange={(e) => { const v = e.target.value; update((n) => { n.note = v; }); }} />
           </div>
           <div className="muted" style={{ fontSize: 13 }}>Your time for this quote: about {Math.round(c.hours * 10) / 10} hours{c.hours ? ` · ${money(c.total / c.hours)} an hour` : ""}. Only you see this.</div>
         </div>
