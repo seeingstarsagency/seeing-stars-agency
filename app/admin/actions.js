@@ -147,7 +147,8 @@ export async function updateSteps(formData) {
   revalidatePath(`/admin/artists/${id}`);
   revalidatePath("/dashboard/astro");
   if (str(formData, "back", 20) === "astro") redirect(`/admin/artists/${id}/astro?ok=saved#brand`);
-  redirect(`/admin/artists/${id}?view=steps&ok=saved${song ? `&song=${song}` : ""}`);
+  const pkg = str(formData, "pkg", 20);
+  redirect(`/admin/artists/${id}?view=steps&ok=saved${pkg ? `&pkg=${encodeURIComponent(pkg)}` : ""}${song ? `&song=${song}` : ""}`);
 }
 
 // Turn a song into an agency project (it gets its own step list) or back.
@@ -171,7 +172,8 @@ export async function addProjectSong(formData) {
   const songId = await makeProjectSong(supabase, id, str(formData, "title", 200), /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null);
   revalidatePath(`/admin/artists/${id}`);
   revalidatePath("/dashboard");
-  redirect(`/admin/artists/${id}?view=steps${songId ? `&song=${songId}&ok=song_added` : ""}`);
+  const pkg = str(formData, "pkg", 20);
+  redirect(`/admin/artists/${id}?view=steps${pkg ? `&pkg=${encodeURIComponent(pkg)}` : ""}${songId ? `&song=${songId}&ok=song_added` : ""}`);
 }
 
 export async function addNextStep(formData) {
