@@ -1433,3 +1433,8 @@ button.btn { cursor: pointer; }
 .pkgtab { text-decoration: none; color: var(--ink); border: 2px solid var(--ink); border-radius: 999px; padding: 10px 18px; font-weight: 600; font-size: 15px; background: #fff; }
 .pkgtab--on { background: var(--ink); color: var(--paper); }
 .pkgtab--on:hover { color: var(--paper); }
+.songbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border: 1.5px solid var(--ink); border-radius: 14px; padding: 10px 14px; background: #fff; }
+.songedit { order: 3; flex-basis: 100%; }
+.songedit:not([open]) { flex-basis: auto; order: 0; }
+.songedit summary { list-style: none; display: inline-flex; align-items: center; }
+.songedit summary::-webkit-details-marker { display: none; }

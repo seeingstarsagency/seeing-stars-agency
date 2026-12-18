@@ -23,7 +23,7 @@ import { spotifyConfigured } from "../../../../lib/env";
 import {
   updateArtist, updateSteps, addNextStep, toggleNextStep, addNote, addMilestone,
   toggleMilestone, deleteItem, resendInvite, addSong, importAppleSongs, importSpotifySongs, toggleProjectSong,
-  addPayment, togglePayment, setPaymentDate, addProjectSong,
+  addPayment, togglePayment, setPaymentDate, addProjectSong, updateSong,
 } from "../../actions";
 
 function Del({ artistId, table, id }) {
@@ -237,14 +237,29 @@ export default async function ArtistAdmin({ params, searchParams }) {
           )}
 
           {songTab && song && (
-            <form action={deleteItem} className="inline" style={{ justifyContent: "space-between", border: "1.5px solid #1E1B2E", borderRadius: 14, padding: "10px 14px", background: "#fff" }}>
-              <input type="hidden" name="artist_id" value={artist.id} />
-              <input type="hidden" name="table" value="songs" />
-              <input type="hidden" name="id" value={song.id} />
-              <input type="hidden" name="back" value={`steps:${pkgTab}`} />
-              <span style={{ fontSize: 15 }}>Working on: <strong>{song.title}</strong>{(!song.release_date || song.release_date > todayIso) ? " · unreleased" : ""}</span>
-              <ConfirmSubmit className="small-btn small-btn--danger" message={`Delete "${song.title}" from ${artist.name}? Its steps are deleted too. This can't be undone.`}>Delete this song</ConfirmSubmit>
-            </form>
+            <div className="songbar">
+              <span style={{ fontSize: 15, flex: "1 1 220px" }}>Working on: <strong>{song.title}</strong>{(!song.release_date || song.release_date > todayIso) ? " · unreleased" : ""}{song.release_date ? ` · ${fmtDate(song.release_date, "en")}` : ""}</span>
+              <details className="songedit">
+                <summary className="small-btn">Edit</summary>
+                <form action={updateSong} className="inline" style={{ marginTop: 10 }}>
+                  {hidden}
+                  <input type="hidden" name="song_id" value={song.id} />
+                  <input type="hidden" name="pkg" value={pkgTab} />
+                  <input name="title" className="input" defaultValue={song.title} aria-label="Song title" required style={{ flex: "2 1 220px" }} />
+                  <label className="paydate">Release date
+                    <input name="release_date" type="date" className="input" defaultValue={song.release_date || ""} />
+                  </label>
+                  <PendingSubmit className="small-btn small-btn--dark" pendingText="Saving…">Save</PendingSubmit>
+                </form>
+              </details>
+              <form action={deleteItem}>
+                <input type="hidden" name="artist_id" value={artist.id} />
+                <input type="hidden" name="table" value="songs" />
+                <input type="hidden" name="id" value={song.id} />
+                <input type="hidden" name="back" value={`steps:${pkgTab}`} />
+                <ConfirmSubmit className="small-btn small-btn--danger" message={`Delete "${song.title}" from ${artist.name}? Its steps are deleted too. This can't be undone.`}>Delete this song</ConfirmSubmit>
+              </form>
+            </div>
           )}
 
           <section className="panel" id="steps">
