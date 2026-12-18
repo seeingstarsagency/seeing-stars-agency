@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import { AdminShell, requireAdminPage } from "../../../shell";
 import { loadArtist } from "../../../../../lib/artist-data";
-import CometPriceCalculator from "../CometPriceCalculator";
-import { cometStartingQuote, normalizeCometQuote } from "../../../../../lib/comet-pricing";
+import CometQuotes from "../CometQuotes";
+import { cometStartingQuote, normalizeCometQuote, normalizeRollout } from "../../../../../lib/comet-pricing";
 
 export const metadata = { title: "Comet price · Admin | Seeing Stars Agency" };
 export const dynamic = "force-dynamic";
@@ -38,20 +38,16 @@ export default async function AdminCometPrice({ params }) {
           {artist.name} doesn&rsquo;t have Comet in their packages yet. You can still prepare and save the quote.
         </div>
       )}
-      <section className="panel" id="comet-price">
-        <h2 className="h2">Comet price</h2>
-        <p style={{ margin: "0 0 16px", fontSize: 15 }}>
-          One quote per release. Only you see this side: start from Comet Mini or full Comet, untick what the artist doesn&rsquo;t need, adjust the prices and save. The artist&rsquo;s version shows areas, not your task list. A multi-release plan is separate.
-        </p>
-        <CometPriceCalculator
-          artistId={artist.id}
-          artistName={artist.name}
-          initial={normalizeCometQuote(artist.comet_quote, cometStartingQuote(songs || []))}
-          savedAt={artist.comet_quote_updated_at || null}
-          saved={!!artist.comet_quote}
-          lang={artist.lang}
-        />
-      </section>
+      <CometQuotes
+        artistId={artist.id}
+        artistName={artist.name}
+        initial={normalizeCometQuote(artist.comet_quote, cometStartingQuote(songs || []))}
+        rollout={normalizeRollout(artist.comet_quote?.rollout)}
+        savedAt={artist.comet_quote_updated_at || null}
+        saved={!!artist.comet_quote?.prices}
+        rolloutSaved={!!artist.comet_quote?.rollout}
+        lang={artist.lang}
+      />
     </AdminShell>
   );
 }

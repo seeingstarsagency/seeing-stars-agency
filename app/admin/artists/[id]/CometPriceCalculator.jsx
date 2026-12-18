@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { COMET_ITEMS, COMET_ADDONS, COMET_VERSIONS, COMET_TX, computeCometQuote, cometGroups, cometQuoteText, applyCometVersion, lineOf } from "../../../../lib/comet-pricing";
 import { saveCometQuote, cometQuoteToPayments } from "../../comet-actions";
 import { showToast, toastAfterReload } from "../../Toaster";
@@ -20,8 +20,9 @@ const priceInput = { width: 64, minHeight: 34, padding: "4px 6px", border: "1.5p
 const textInput = { minHeight: 36, padding: "4px 10px", border: "1.5px solid #1E1B2E", borderRadius: 8, font: "14px var(--body)" };
 const box = { width: 20, height: 20, accentColor: "#1E1B2E", cursor: "pointer" };
 
-export default function CometPriceCalculator({ artistId, artistName = "", initial, savedAt, saved, lang = "en" }) {
+export default function CometPriceCalculator({ artistId, artistName = "", initial, savedAt, saved, lang = "en", onQuoteChange }) {
   const [q, setQ] = useState(initial);
+  useEffect(() => { onQuoteChange?.(q); }, [q, onQuoteChange]);
   const [msg, setMsgRaw] = useState(null);
   const setMsg = (m) => { setMsgRaw(m); if (m) showToast(m.text, m.bad ? "bad" : "ok"); };
   const [busy, setBusy] = useState(false);
