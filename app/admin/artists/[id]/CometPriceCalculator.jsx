@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { COMET_ITEMS, COMET_ADDONS, COMET_VERSIONS, COMET_TX, computeCometQuote, cometGroups, cometQuoteText, applyCometVersion, lineOf, qtyOf, whoDoes } from "../../../../lib/comet-pricing";
+import { COMET_ITEMS, COMET_STEPS, COMET_VERSIONS, COMET_TX, computeCometQuote, cometGroups, cometQuoteText, applyCometVersion, lineOf, whoDoes, stepTotal, cometFilms, cometEdits } from "../../../../lib/comet-pricing";
 import { saveCometQuote, cometQuoteToPayments } from "../../comet-actions";
 import { showToast, toastAfterReload } from "../../Toaster";
 import { Star } from "../../../components";
@@ -19,6 +19,8 @@ const num = { ...cell, textAlign: "center", fontVariantNumeric: "tabular-nums" }
 const priceInput = { width: 64, minHeight: 34, padding: "4px 6px", border: "1.5px solid #1E1B2E", borderRadius: 8, font: "14px var(--body)", textAlign: "right" };
 const textInput = { minHeight: 36, padding: "4px 10px", border: "1.5px solid #1E1B2E", borderRadius: 8, font: "14px var(--body)" };
 const box = { width: 20, height: 20, accentColor: "#1E1B2E", cursor: "pointer" };
+const stepCard = { border: "1.5px solid #1E1B2E", borderRadius: 14, padding: "12px 14px 6px", background: "#fff" };
+const stepNum = { display: "inline-flex", alignItems: "center", justifyContent: "center", width: 28, height: 28, borderRadius: 999, background: "#E6EEFA", border: "1.5px solid #1E1B2E", fontWeight: 700, fontSize: 14, flex: "0 0 auto" };
 
 export default function CometPriceCalculator({ artistId, artistName = "", initial, savedAt, saved, lang = "en", onQuoteChange }) {
   const [q, setQ] = useState(initial);
@@ -117,27 +119,48 @@ export default function CometPriceCalculator({ artistId, artistName = "", initia
           <div className="inline" style={{ gap: 8, alignItems: "center", fontSize: 14 }}>
             Start from:
             {Object.entries(COMET_VERSIONS).map(([k, V]) => (
-              <button key={k} type="button" className="small-btn" onClick={() => update((n) => { applyCometVersion(n, k); })}>{V.name} · {money(k === "mini" ? c.mini : c.full)}</button>
+              <button key={k} type="button" className="small-btn" onClick={() => update((n) => { applyCometVersion(n, k); })}>{V.name} · {money(c.ref[k])}</button>
             ))}
             <a href="#comet-rollout" className="small-btn" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }} onClick={(e) => { const el = document.getElementById("comet-rollout"); if (el) { e.preventDefault(); el.scrollIntoView({ behavior: "smooth", block: "start" }); } }}>Full rollout · several songs ↓</a>
           </div>
         </div>
 
-        <div className="tablewrap">
-          <table className="table" style={{ minWidth: 460 }}>
-            <thead><tr><th>For this release</th><th style={{ textAlign: "center" }}>Price</th><th style={{ textAlign: "center" }}>Include</th></tr></thead>
-            <tbody>{COMET_ITEMS.map(row)}</tbody>
-          </table>
-        </div>
-        <div className="tablewrap">
-          <table className="table" style={{ minWidth: 460 }}>
-            <thead><tr><th>Creative add-ons</th><th style={{ textAlign: "center" }}>Price</th><th style={{ textAlign: "center" }}>Include</th></tr></thead>
-            <tbody>{COMET_ADDONS.map(row)}</tbody>
-          </table>
-        </div>
+        {COMET_STEPS.map((st) => {
+          const items = COMET_ITEMS.filter((i) => i.step === st.key);
+          return (
+            <section key={st.key} style={stepCard} aria-label={`Step ${st.n}: ${st.name}`}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <span style={stepNum}>{st.n}</span>
+                <div style={{ flex: "1 1 auto", minWidth: 0 }}>
+                  <strong style={{ fontSize: 16 }}>{st.name}</strong>
+                  <span className="muted" style={{ display: "block", fontSize: 13 }}>{st.when}</span>
+                </div>
+                <strong style={{ fontVariantNumeric: "tabular-nums" }}>{money(stepTotal(q, st.key))}</strong>
+              </div>
+              {st.key === "rollout" && (
+                <div className="inline" style={{ gap: 8, fontSize: 14, marginTop: 10 }}>
+                  Rollout length
+                  {[4, 6].map((w) => (
+                    <label key={w} className="opt" style={{ borderRadius: 12, padding: "4px 10px" }}>
+                      <input type="radio" name="comet-weeks" checked={Number(q.weeks) === w} onChange={() => update((n) => { n.weeks = w; })} /> {w} weeks
+                    </label>
+                  ))}
+                  <span className="muted" style={{ fontSize: 13 }}>{c.posts} posts, about {c.perWeek} a week</span>
+                </div>
+              )}
+              <div className="tablewrap" style={{ marginTop: 6 }}>
+                <table className="table" style={{ minWidth: 440 }}>
+                  <thead><tr><th style={{ fontSize: 12 }}>What</th><th style={{ textAlign: "center", fontSize: 12 }}>Price</th><th style={{ textAlign: "center", fontSize: 12 }}>Include</th></tr></thead>
+                  <tbody>{items.map(row)}</tbody>
+                </table>
+              </div>
+              {st.key === "plan" && <div className="muted" style={{ fontSize: 13, padding: "6px 2px" }}>{c.posts} posts in a {c.weeks}-week calendar, each with a hook and caption.</div>}
+            </section>
+          );
+        })}
 
         <div className="stack" style={{ gap: 10, fontSize: 15 }}>
-          <strong>Rules</strong>
+          <strong>Discounts and rules</strong>
           <label className="opt" style={{ alignSelf: "flex-start", borderRadius: 12 }}>
             <input type="checkbox" checked={!!q.rules.rush} onChange={(e) => update((n) => { n.rules.rush = e.target.checked; })} />
             Rush: release in less than 3 weeks (+
@@ -167,9 +190,9 @@ export default function CometPriceCalculator({ artistId, artistName = "", initia
             </span>
             {rel && <span style={{ fontSize: 14 }}>{TX.release}: {rel}</span>}
           </div>
-          {groups.length ? groups.map((g) => (
+          {groups.length ? groups.map((g, gi) => (
             <div key={g.key} style={{ display: "flex", alignItems: "baseline", gap: 12, fontSize: 15, lineHeight: 1.35, paddingBottom: 8, borderBottom: "1px solid rgba(30,27,46,.15)", fontVariantNumeric: "tabular-nums" }}>
-              <span style={{ flex: "1 1 auto", minWidth: 0 }}>✓ {g.label}</span>
+              <span style={{ flex: "1 1 auto", minWidth: 0 }}><strong>{gi + 1}.</strong> {g.label}</span>
               <span style={{ flex: "0 0 auto", fontWeight: 600 }}>{money(g.amount)}</span>
             </div>
           )) : <div className="muted" style={{ fontSize: 14 }}>{TX.none}</div>}
@@ -181,14 +204,14 @@ export default function CometPriceCalculator({ artistId, artistName = "", initia
             <span className="disp" style={{ fontSize: 40, fontWeight: 900, fontVariantNumeric: "tabular-nums" }}>{money(c.total)}</span>
           </div>
           <div className="stack" style={{ gap: 4, fontSize: 14 }}>
-            <div style={{ display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span>{whoDoes(TX, q.on.filming && qtyOf(q, COMET_ADDONS[0]) > 0, q.on.editing)}</span></div>
+            <div style={{ display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span>{whoDoes(TX, cometFilms(q), cometEdits(q))}</span></div>
             <div style={{ display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span>{TX.portal}</span></div>
           </div>
           <div className="muted" style={{ fontSize: 13 }}>{TX.promise}</div>
         </aside>
 
         <div className="stack" style={{ gap: 8, padding: "4px 2px" }}>
-          <div className="muted" style={{ fontSize: 13 }}>For this release: Comet Mini {money(c.mini)} · full Comet {money(c.full)}</div>
+          <div className="muted" style={{ fontSize: 13 }}>For this release: {Object.entries(COMET_VERSIONS).map(([k, V]) => `${V.name} ${money(c.ref[k])}`).join(" · ")}</div>
           <button type="button" className="small-btn small-btn--dark" onClick={save} disabled={busy || !dirty}>{dirty ? "Save Comet quote" : "Saved"}</button>
           <button type="button" className="small-btn small-btn--dark" onClick={downloadPdf} disabled={pdfBusy}>{pdfBusy ? "Creating PDF…" : "Download PDF"}</button>
           <button type="button" className="small-btn" onClick={copyText}>{copied ? "Copied ✓" : `Copy for email (${L === "es" ? "Spanish" : "English"})`}</button>

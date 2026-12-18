@@ -12,7 +12,7 @@ export default function CometQuotes({ artistId, artistName, initial, rollout, sa
       <section className="panel" id="comet-price">
         <h2 className="h2">Comet price · one release</h2>
         <p style={{ margin: "0 0 16px", fontSize: 15 }}>
-          One quote per release. Only you see this side: start from Comet Mini or full Comet, untick what the artist doesn&rsquo;t need, adjust the prices and save. The artist&rsquo;s version shows areas, not your task list.
+          One quote per release, in the order the work happens: kickoff, plan, filming, editing, the content going out, and after the release. Start from Comet Mini, Comet or the 6-week Comet, untick what the artist doesn&rsquo;t need and adjust the prices. Only you see this side; the artist sees the steps, not your task list.
         </p>
         <CometPriceCalculator artistId={artistId} artistName={artistName} initial={initial} savedAt={savedAt} saved={saved} lang={lang} onQuoteChange={setQ} />
       </section>

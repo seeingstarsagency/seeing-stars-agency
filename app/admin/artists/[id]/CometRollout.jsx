@@ -19,6 +19,10 @@ const stat = { display: "flex", flexDirection: "column", gap: 2, padding: "10px 
 const statN = { fontFamily: "var(--display, inherit)", fontWeight: 800, fontSize: 24, fontVariantNumeric: "tabular-nums" };
 const rowLine = { display: "flex", alignItems: "baseline", gap: 12, fontSize: 15, lineHeight: 1.35, paddingBottom: 8, borderBottom: "1px solid rgba(30,27,46,.15)", fontVariantNumeric: "tabular-nums" };
 
+const group = { border: "1.5px solid #1E1B2E", borderRadius: 14, padding: "12px 14px", background: "#fff", display: "flex", flexDirection: "column", gap: 10 };
+const groupHead = { display: "flex", alignItems: "center", gap: 10, fontSize: 16 };
+const stepNum = { display: "inline-flex", alignItems: "center", justifyContent: "center", width: 28, height: 28, borderRadius: 999, background: "#E6EEFA", border: "1.5px solid #1E1B2E", fontWeight: 700, fontSize: 14 };
+
 export default function CometRollout({ artistId, artistName = "", quote, initial, savedAt, saved, lang = "en" }) {
   const [r, setR] = useState(initial);
   const [dirty, setDirty] = useState(!saved);
@@ -88,40 +92,57 @@ export default function CometRollout({ artistId, artistName = "", quote, initial
   return (
     <div className="row" style={{ alignItems: "flex-start" }}>
       <div className="stack" style={{ gap: 18, flexBasis: 540 }}>
-        <div className="stack" style={{ gap: 10, fontSize: 15 }}>
-          <div className="inline" style={{ gap: 8 }}>
-            <input style={{ ...textInput, flex: "2 1 220px" }} aria-label="Project name" placeholder="Project, e.g. album or EP name (optional)" maxLength={80} value={r.name} onChange={(e) => set("name", e.target.value)} />
-            <label className="inline" style={{ gap: 6, fontSize: 14, flex: "1 1 180px" }}>Planning starts
-              <input type="date" style={textInput} value={r.start} onChange={(e) => set("start", e.target.value)} />
+        <div className="stack" style={{ gap: 12, fontSize: 15 }}>
+          <section style={group} aria-label="The project">
+            <strong style={groupHead}><span style={stepNum}>1</span> The project</strong>
+            <div className="inline" style={{ gap: 8 }}>
+              <input style={{ ...textInput, flex: "2 1 220px" }} aria-label="Project name" placeholder="Project, e.g. album or EP name (optional)" maxLength={80} value={r.name} onChange={(e) => set("name", e.target.value)} />
+              <label className="inline" style={{ gap: 6, fontSize: 14, flex: "1 1 180px" }}>Planning starts
+                <input type="date" style={textInput} value={r.start} onChange={(e) => set("start", e.target.value)} />
+              </label>
+            </div>
+            <div className="inline" style={{ gap: 8, alignItems: "center" }}>
+              Songs in the rollout
+              <input type="number" min="1" max="12" aria-label="Songs in the rollout" value={r.songs} style={{ ...input, width: 56 }} onChange={(e) => set("songs", e.target.value === "" ? "" : Math.min(12, Math.max(1, Math.floor(Number(e.target.value)))))} />
+            </div>
+          </section>
+          <section style={group} aria-label="Each release">
+            <strong style={groupHead}><span style={stepNum}>2</span> Each release</strong>
+            <div className="inline" style={{ gap: 14 }}>
+              {versionSelect("first", "First release:")}
+              {versionSelect("rest", "Each one after:")}
+            </div>
+            <div className="inline" style={{ gap: 8 }}>
+              Planning before the first: <input type="number" min="0" max="12" aria-label="Planning weeks" value={r.lead} style={{ ...input, width: 52 }} onChange={(e) => set("lead", numVal(e.target.value))} /> weeks
+              · a release every <input type="number" min="1" max="16" aria-label="Weeks between releases" value={r.spacing} style={{ ...input, width: 52 }} onChange={(e) => set("spacing", numVal(e.target.value))} /> weeks
+            </div>
+            <div className="muted" style={{ fontSize: 13 }}>Prices come from the one-release quote above: {Object.entries(COMET_VERSIONS).map(([v, V]) => `${V.name} ${money(computeRollout({ ...r, songs: 1, first: v }, quote).stages[0].price)}`).join(" · ")}.</div>
+          </section>
+          <section style={group} aria-label="Filming">
+            <strong style={groupHead}><span style={stepNum}>3</span> Filming</strong>
+            <div className="inline" style={{ gap: 8 }}>
+              Filming sessions with you there, per release <input type="number" min="0" max="10" aria-label="Filming sessions per release" value={r.filming} style={{ ...input, width: 52 }} onChange={(e) => set("filming", e.target.value === "" ? "" : Math.min(10, Math.max(0, Math.floor(Number(e.target.value)))))} />
+              <span className="muted" style={{ fontSize: 13 }}>at {money(Number(quote.prices?.filming) || 0)} each (price from step 3 above)</span>
+            </div>
+          </section>
+          <section style={group} aria-label="Between and after releases">
+            <strong style={groupHead}><span style={stepNum}>4</span> Between and after releases</strong>
+            <label className="opt" style={{ alignSelf: "flex-start", borderRadius: 12 }}>
+              <input type="checkbox" checked={!!r.orbit} onChange={(e) => set("orbit", e.target.checked)} />
+              Orbit check-ins during the rollout, $
+              <input type="number" min="0" aria-label="Orbit per month" value={r.orbitMonth} style={{ ...input, width: 56 }} onChange={(e) => set("orbitMonth", numVal(e.target.value))} /> a month
             </label>
-          </div>
-          <div className="inline" style={{ gap: 8, alignItems: "center" }}>
-            <strong>Songs in the rollout</strong>
-            <input type="number" min="1" max="12" aria-label="Songs in the rollout" value={r.songs} style={{ ...input, width: 56 }} onChange={(e) => set("songs", e.target.value === "" ? "" : Math.min(12, Math.max(1, Math.floor(Number(e.target.value)))))} />
-          </div>
-          <div className="inline" style={{ gap: 14 }}>
-            {versionSelect("first", "First release:")}
-            {versionSelect("rest", "Each one after:")}
-          </div>
-          <div className="inline" style={{ gap: 8 }}>
-            A release every <input type="number" min="1" max="16" aria-label="Weeks between releases" value={r.spacing} style={{ ...input, width: 52 }} onChange={(e) => set("spacing", numVal(e.target.value))} /> weeks
-            · planning before the first: <input type="number" min="0" max="12" aria-label="Planning weeks" value={r.lead} style={{ ...input, width: 52 }} onChange={(e) => set("lead", numVal(e.target.value))} /> weeks
-          </div>
-          <div className="inline" style={{ gap: 8 }}>
-            $<input type="number" min="0" aria-label="Off each release after the first" value={r.loyalty} style={{ ...input, width: 56 }} onChange={(e) => set("loyalty", numVal(e.target.value))} /> off each release after the first
-          </div>
-          <div className="inline" style={{ gap: 8 }}>
-            Filming sessions per release <input type="number" min="0" max="10" aria-label="Filming sessions per release" value={r.filming} style={{ ...input, width: 52 }} onChange={(e) => set("filming", e.target.value === "" ? "" : Math.min(10, Math.max(0, Math.floor(Number(e.target.value)))))} />
-            <span className="muted" style={{ fontSize: 13 }}>at {money(Number(quote.prices?.filming) || 0)} each (price from the add-ons above)</span>
-          </div>
-          <label className="opt" style={{ alignSelf: "flex-start", borderRadius: 12 }}>
-            <input type="checkbox" checked={!!r.orbit} onChange={(e) => set("orbit", e.target.checked)} />
-            Orbit check-ins during the rollout, $
-            <input type="number" min="0" aria-label="Orbit per month" value={r.orbitMonth} style={{ ...input, width: 56 }} onChange={(e) => set("orbitMonth", numVal(e.target.value))} /> a month
-          </label>
-          <div className="muted" style={{ fontSize: 13 }}>Comet Mini and Comet prices come from the per-release table above ({money(computeRollout({ ...r, songs: 1, first: "mini" }, quote).stages[0].price)} and {money(computeRollout({ ...r, songs: 1, first: "full" }, quote).stages[0].price)}).</div>
+          </section>
+          <section style={group} aria-label="Price and payments">
+            <strong style={groupHead}><span style={stepNum}>5</span> Price and payments</strong>
+            <div className="inline" style={{ gap: 8 }}>
+              $<input type="number" min="0" aria-label="Off each release after the first" value={r.loyalty} style={{ ...input, width: 56 }} onChange={(e) => set("loyalty", numVal(e.target.value))} /> off each release after the first, only if they continue
+            </div>
+            <div className="muted" style={{ fontSize: 13 }}>They pay before each stage starts.</div>
+          </section>
         </div>
 
+        <strong style={{ fontSize: 16 }}>What it adds up to</strong>
         <div className="inline" style={{ gap: 10 }}>
           <div style={stat}><span style={statN}>{x.posts}</span><span style={{ fontSize: 13 }}>posts to plan</span></div>
           <div style={stat}><span style={statN}>{x.ideas}</span><span style={{ fontSize: 13 }}>content ideas</span></div>
@@ -133,15 +154,16 @@ export default function CometRollout({ artistId, artistName = "", quote, initial
 
         <div className="tablewrap">
           <table className="table" style={{ minWidth: 460 }}>
-            <thead><tr><th>Release</th><th>Content starts</th><th>Package</th><th style={{ textAlign: "center" }}>Posts</th><th style={{ textAlign: "center" }}>Filming</th><th style={{ textAlign: "right" }}>Price</th></tr></thead>
+            <caption style={{ textAlign: "left", fontWeight: 700, padding: "4px 0 8px" }}>Timeline, in order</caption>
+            <thead><tr><th>Release</th><th>Content starts</th><th>Package</th><th style={{ textAlign: "center" }}>Weeks</th><th style={{ textAlign: "center" }}>Posts</th><th style={{ textAlign: "center" }}>Filming</th><th style={{ textAlign: "right" }}>Price</th></tr></thead>
             <tbody>
               {x.stages.map((s) => (
                 <tr key={s.n}>
-                  <td>{s.n}</td><td>{rolloutWhen(r.start, s.week)}</td><td>{s.name}</td><td style={{ textAlign: "center" }}>{s.posts}</td><td style={{ textAlign: "center" }}>{s.shoots || "—"}</td>
+                  <td>{s.n}</td><td>{rolloutWhen(r.start, s.week)}</td><td>{s.name}</td><td style={{ textAlign: "center" }}>{s.weeks}</td><td style={{ textAlign: "center" }}>{s.posts}</td><td style={{ textAlign: "center" }}>{s.shoots || "—"}</td>
                   <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{money(s.amount)}{s.off ? <span className="muted" style={{ display: "block", fontSize: 12 }}>−{money(s.off)}</span> : null}</td>
                 </tr>
               ))}
-              {x.orbitMonths > 0 && <tr><td>·</td><td>Monthly</td><td>Orbit · {x.orbitMonths} months</td><td style={{ textAlign: "center" }}>—</td><td style={{ textAlign: "center" }}>—</td><td style={{ textAlign: "right" }}>{money(x.orbit)}</td></tr>}
+              {x.orbitMonths > 0 && <tr><td>·</td><td>Monthly</td><td>Orbit · {x.orbitMonths} months</td><td style={{ textAlign: "center" }}>—</td><td style={{ textAlign: "center" }}>—</td><td style={{ textAlign: "center" }}>—</td><td style={{ textAlign: "right" }}>{money(x.orbit)}</td></tr>}
             </tbody>
           </table>
         </div>
