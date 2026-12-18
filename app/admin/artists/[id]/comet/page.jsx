@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { AdminShell, requireAdminPage } from "../../../shell";
 import { loadArtist } from "../../../../../lib/artist-data";
 import CometPriceCalculator from "../CometPriceCalculator";
-import { cometStartingQuote, normalizeCometQuote, cometNextSong } from "../../../../../lib/comet-pricing";
+import { cometStartingQuote, normalizeCometQuote } from "../../../../../lib/comet-pricing";
 
 export const metadata = { title: "Comet price · Admin | Seeing Stars Agency" };
 export const dynamic = "force-dynamic";
@@ -15,7 +15,6 @@ export default async function AdminCometPrice({ params }) {
   const data = await loadArtist(supabase, id);
   if (!data) notFound();
   const { artist, songs } = data;
-  const next = cometNextSong(songs || []);
   const hasComet = (artist.packages || []).includes("Comet");
 
   return (
@@ -42,13 +41,12 @@ export default async function AdminCometPrice({ params }) {
       <section className="panel" id="comet-price">
         <h2 className="h2">Comet price</h2>
         <p style={{ margin: "0 0 16px", fontSize: 15 }}>
-          Only you see this. Pick a plan or build the stages yourself (one per release, plus Orbit check-ins), adjust the prices and save. The artist&rsquo;s version shows each stage and what it gives them, not your task list. Each artist keeps their own Comet quote.
+          One quote per release. Only you see this side: start from Comet Mini or full Comet, untick what the artist doesn&rsquo;t need, adjust the prices and save. The artist&rsquo;s version shows areas, not your task list. A multi-release plan is separate.
         </p>
         <CometPriceCalculator
           artistId={artist.id}
           artistName={artist.name}
           initial={normalizeCometQuote(artist.comet_quote, cometStartingQuote(songs || []))}
-          firstRelease={next ? next.label : ""}
           savedAt={artist.comet_quote_updated_at || null}
           saved={!!artist.comet_quote}
           lang={artist.lang}

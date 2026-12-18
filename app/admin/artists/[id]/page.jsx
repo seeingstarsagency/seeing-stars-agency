@@ -115,7 +115,7 @@ export default async function ArtistAdmin({ params, searchParams }) {
         summary: "Their Launchpad quote and the agreement." },
       { title: "Comet price", icon: "pricing", bg: "#E6EEFA", href: `${base}/comet`,
         badge: artist.comet_quote ? `${money(Number(artist.comet_quote.total) || 0)} saved` : (artist.packages || []).includes("Comet") ? "In their package" : null,
-        summary: "Their Comet quote: one stage per release, plus check-ins." },
+        summary: "Their Comet quote for one release." },
       { title: "Payments", icon: "payments", bg: "#FCE4EF", href: open("payments"), need: unpaid > 0,
         badge: unpaid ? `${unpaid} not paid` : payments.length ? "All paid" : "None yet",
         summary: unpaid ? `Still to pay: ${money(owed)}` : "What they owe and what is paid." },
