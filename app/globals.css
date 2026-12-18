@@ -1421,3 +1421,8 @@ button.btn { cursor: pointer; }
 .abox__sum { font-size: 15px; line-height: 1.45; flex-grow: 1; }
 .abox__open { font-size: 15px; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .abox { transition: none; } .abox:hover { transform: none; } }
+.paylist { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.payrow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; background: #fff; border: 1.5px solid var(--ink); border-radius: 14px; padding: 12px 14px; font-size: 15px; }
+.payrow--paid { background: #fffbe9; }
+.paytag { font-size: 13px; font-weight: 700; border-radius: 999px; padding: 4px 10px; background: #fce4ef; border: 1.5px solid var(--ink); white-space: nowrap; }
+.paytag--paid { background: #f2c94c; }

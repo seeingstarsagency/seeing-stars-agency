@@ -286,23 +286,35 @@ export default async function ArtistAdmin({ params, searchParams }) {
       {view === "payments" && (
         <section className="panel panel--blue" id="payments">
           <p style={{ margin: "0 0 12px", fontSize: 15 }}>The artist sees these under &ldquo;Your payments&rdquo;. Tick the box when a payment comes in. Still to pay: <strong>{money(owed)}</strong></p>
-          <ul className="checks" style={{ margin: "0 0 16px" }}>
-            {payments.map((p) => (
-              <li key={p.id} style={{ alignItems: "center" }}>
-                <form action={togglePayment}>
-                  {hidden}
-                  <input type="hidden" name="id" value={p.id} />
-                  <input type="hidden" name="paid" value={String(p.status !== "paid")} />
-                  <button type="submit" className="box" aria-label={p.status === "paid" ? "Mark as not paid" : "Mark as paid"} style={{ cursor: "pointer", background: p.status === "paid" ? "#F2C94C" : "#fff" }}>{p.status === "paid" ? "✓" : ""}</button>
-                </form>
-                <span style={{ flexGrow: 1 }}>
-                  <strong>{money(p.amount)}</strong> · {p.description}
-                  <span className="muted" style={{ fontSize: 13 }}>{p.due_on ? ` · due ${p.due_on}` : ""}{p.status === "paid" && p.paid_on ? ` · paid ${p.paid_on}` : ""}</span>
-                </span>
-                <Del artistId={artist.id} table="payments" id={p.id} />
-              </li>
-            ))}
+          <ul className="paylist">
+            {payments.map((p) => {
+              const isPaid = p.status === "paid";
+              return (
+                <li key={p.id} className={isPaid ? "payrow payrow--paid" : "payrow"}>
+                  <span className={isPaid ? "paytag paytag--paid" : "paytag"}>{isPaid ? "✓ Paid" : "Not paid"}</span>
+                  <span style={{ flex: "1 1 220px", minWidth: 0 }}>
+                    <strong>{money(p.amount)}</strong> · {p.description}
+                    <span className="muted" style={{ display: "block", fontSize: 13 }}>{p.due_on ? `Due ${p.due_on}` : "No due date"}{isPaid && p.paid_on ? ` · paid on ${p.paid_on}` : ""}</span>
+                  </span>
+                  <form action={togglePayment}>
+                    {hidden}
+                    <input type="hidden" name="id" value={p.id} />
+                    <input type="hidden" name="paid" value={String(!isPaid)} />
+                    {isPaid ? (
+                      <PendingSubmit className="small-btn" pendingText="Saving…">Undo: mark as not paid</PendingSubmit>
+                    ) : (
+                      <PendingSubmit className="btn btn--dark btn--sm" pendingText="Saving…">Mark as paid</PendingSubmit>
+                    )}
+                  </form>
+                  <Del artistId={artist.id} table="payments" id={p.id} />
+                </li>
+              );
+            })}
           </ul>
+          {!payments.length && <p style={{ margin: "0 0 16px", fontSize: 15 }}>No payments yet.</p>}
+          {!artist.user_id && artist.email && savedQuote?.accepted_at && unpaid > 0 && (
+            <p style={{ margin: "0 0 16px", fontSize: 14 }}>When you mark a payment as paid, {artist.name} automatically gets the email invitation to their dashboard.</p>
+          )}
           <form action={addPayment} className="inline">
             {hidden}
             <input name="description" className="input" placeholder="What it's for (e.g. Launchpad · 1st half)" aria-label="Description" required style={{ flex: "2 1 220px" }} />
