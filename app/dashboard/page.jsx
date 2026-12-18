@@ -18,6 +18,7 @@ import DashSky from "../DashSky";
 import HelpButton from "../HelpButton";
 import Roadmap from "../Roadmap";
 import RoadmapButton from "../RoadmapButton";
+import RoadEditor from "../RoadEditor";
 import ContentCalendar from "../ContentCalendar";
 import { buildRoadmap } from "../../lib/roadmap";
 
@@ -78,7 +79,7 @@ export default async function Dashboard({ searchParams }) {
     );
   }
 
-  const { artist, rows, next, notes, milestones, files, songs, photoUrl, calendar, payments } = data;
+  const { artist, rows, next, notes, milestones, files, songs, photoUrl, calendar, payments, road: roadEdits } = data;
   // First visit: the artist fills in the Launchpad questionnaire before anything else.
   if (!isAdmin && !artist.intake_done_at) redirect("/dashboard/intake");
   const { projects, current: song, songRows, artistRows, allRows } = songScope(artist, songs, rows, sp?.song);
@@ -118,7 +119,8 @@ export default async function Dashboard({ searchParams }) {
   const CAL = { release: "#F2C94C", milestone: "#9CCBE0", instagram: "#F4A6C9", tiktok: "#9CCBE0", youtube: "#F2C94C", other: "#C9B8F0" };
   const ST = { pending: t.stPending, done: t.stDone, ready: t.stReady, posted: t.stPosted };
   // Road to release day: suggested deadlines for the current song.
-  const road = buildRoadmap(songDate, songRows, today);
+  const road = buildRoadmap(songDate, songRows, today, roadEdits.filter((e) => (e.song_id || null) === (song?.id || null)));
+  const roadBack = song ? `${path}${path.includes("?") ? "&" : "?"}song=${song.id}` : path;
   const releaseItems = [
     ...songs.filter((x) => x.release_date).map((x) => ({
       id: `song-${x.id}`, date: x.release_date, title: x.title, color: CAL.release, auto: true, tag: t.releaseDay,
@@ -321,7 +323,7 @@ export default async function Dashboard({ searchParams }) {
               <div className="songs__head">
                 <h2 className="h2" style={{ fontSize: 28, margin: 0 }}>{t.releaseCalTitle}</h2>
                 {!releaseLocked && (
-                  <RoadmapButton label={t.roadMore} closeLabel={t.roadClose}>
+                  <RoadmapButton label={t.roadMore} closeLabel={t.roadClose} startOpen={sp?.road === "1"}>
                   <div className="road-panel">
                     <Star size={64} fill="#F2C94C" stroke="#1E1B2E" strokeWidth={3} className="abs twinkle road-panel__s1" />
                     <Star size={36} fill="#F4A6C9" className="abs twinkle2 road-panel__s2" />
@@ -337,12 +339,17 @@ export default async function Dashboard({ searchParams }) {
                           <Roadmap
                             items={road}
                             lang={lang}
-                            labels={{ here: t.roadHere, daysLeft: t.roadDaysLeft, lateBy: t.roadLateBy, dueToday: t.roadDueToday, doneTag: t.roadDone, today: t.roadToday, released: t.roadReleased, releaseDay: t.releaseDay, weeksBefore: t.roadWeeksBefore, weekAfter: t.roadWeekAfter }}
+                            labels={{ here: t.roadHere, daysLeft: t.roadDaysLeft, lateBy: t.roadLateBy, dueToday: t.roadDueToday, doneTag: t.roadDone, today: t.roadToday, released: t.roadReleased, releaseDay: t.releaseDay, weeksBefore: t.roadWeeksBefore, weekAfter: t.roadWeekAfter, editedBy: (by) => (by === "artist" ? (isAdmin ? t.roadByArtistAdmin : t.roadByYou) : t.roadByAgency) }}
                           />
                         </>
                       ) : (
                         <p className="road-panel__empty">{t.roadNoDate}</p>
                       )}
+                    <details className="roadedit-wrap" open={sp?.road === "1" && !road.length}>
+                      <summary className="btn btn--sm">{t.roadEditBtn}</summary>
+                      <p style={{ margin: "12px 0", fontSize: 14 }}>{t.roadEditLead}</p>
+                      <RoadEditor items={road} releaseDate={songDate} artistId={isAdmin ? artist.id : null} songId={song?.id} back={roadBack} lang={lang} t={t.roadEdit} />
+                    </details>
                   </div>
                   </RoadmapButton>
                 )}
