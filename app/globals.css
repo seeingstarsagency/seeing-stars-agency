@@ -1438,3 +1438,23 @@ button.btn { cursor: pointer; }
 .songedit:not([open]) { flex-basis: auto; order: 0; }
 .songedit summary { list-style: none; display: inline-flex; align-items: center; }
 .songedit summary::-webkit-details-marker { display: none; }
+
+/* Road to release day editor (admin + artist popup) */
+.roadedit__release { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: 14px; max-width: 220px; }
+.roadedit__list { display: flex; flex-direction: column; gap: 8px; }
+.roadedit__row { display: grid; grid-template-columns: 150px minmax(140px, 1.2fr) minmax(140px, 1.5fr) 170px 90px; gap: 8px; align-items: center; }
+.roadedit__row .input { margin: 0; min-width: 0; }
+.roadedit__row--head { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #555; }
+.roadedit__row--off { opacity: .5; }
+.roadedit__rm { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
+.roadedit__new { border: 1.5px dashed var(--ink); border-radius: 14px; padding: 10px 14px 14px; margin: 0; }
+.roadedit__new legend { font-weight: 700; font-size: 14px; padding: 0 6px; }
+.roadedit-wrap { margin-top: 22px; border-top: 2px dashed rgba(30, 27, 46, .25); padding-top: 16px; }
+.roadedit-wrap > summary { list-style: none; display: inline-flex; cursor: pointer; }
+.roadedit-wrap > summary::-webkit-details-marker { display: none; }
+.road__by { display: inline-block; margin-left: 8px; font-size: 11px; font-weight: 700; color: var(--rose); }
+@media (max-width: 760px) {
+  .roadedit__row { grid-template-columns: 1fr 1fr; padding-bottom: 10px; border-bottom: 1px solid rgba(30, 27, 46, .15); }
+  .roadedit__row > :nth-child(3), .roadedit__row > :nth-child(4) { grid-column: 1 / -1; }
+  .roadedit__row--head { display: none; }
+}

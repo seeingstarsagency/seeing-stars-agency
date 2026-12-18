@@ -1,10 +1,12 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 // A button that opens the "Road to release day" timeline in a popup.
-export default function RoadmapButton({ label, closeLabel, children }) {
+export default function RoadmapButton({ label, closeLabel, startOpen = false, children }) {
   const ref = useRef(null);
+  // Reopen after saving the dates, so the changes are right there.
+  useEffect(() => { if (startOpen) ref.current?.showModal(); }, [startOpen]);
   const close = () => ref.current?.close();
   return (
     <>

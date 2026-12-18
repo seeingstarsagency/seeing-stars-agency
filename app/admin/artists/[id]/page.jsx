@@ -13,6 +13,9 @@ import PriceCalculator from "./PriceCalculator";
 import ArtistAgreement from "./ArtistAgreement";
 import ArtistBoxes, { BoxIcon, NeedsToday } from "./ArtistBoxes";
 import HashToView from "./HashToView";
+import RoadEditor from "../../../RoadEditor";
+import Roadmap from "../../../Roadmap";
+import { buildRoadmap } from "../../../../lib/roadmap";
 import { startingQuote, normalizeQuote } from "../../../../lib/pricing";
 import SongPicker from "../../../SongPicker";
 import PhotoUpload from "../../../PhotoUpload";
@@ -39,6 +42,23 @@ function Del({ artistId, table, id }) {
 
 export const dynamic = "force-dynamic";
 
+const ROAD_T = {
+  release: "Release date", noDate: "Add a release date and save to see the suggested deadlines.",
+  date: "Date", name: "Milestone", tip: "Tip", done: "Done?", remove: "Remove",
+  auto: "When its steps are done", yes: "Done", no: "Not done",
+  add: "Add a milestone", tipPh: "Tip (optional)",
+  help: "Dates you don't change keep moving with the release date. Removed milestones stay here: untick them to bring them back.",
+  save: "Save", saving: "Saving…",
+  reset: "Go back to the suggested dates", resetConfirm: "Remove every change to this song's Road to Release (yours and the artist's)?",
+};
+const ROAD_LABELS = {
+  here: "Today", daysLeft: (n) => (n === 1 ? "1 day left" : `${n} days left`), lateBy: (n) => (n === 1 ? "1 day late" : `${n} days late`),
+  dueToday: "Due today", doneTag: "Done ✓", today: "It's today!", released: "Out now", releaseDay: "Release day",
+  weeksBefore: (d) => (d === 7 ? "1 week before" : d % 7 === 0 ? `${d / 7} weeks before` : `${d} days before`),
+  weekAfter: (d) => (d === 7 ? "1 week after" : `${d} days after`),
+  editedBy: (by) => (by === "artist" ? "Edited by the artist" : "Edited by you"),
+};
+
 export default async function ArtistAdmin({ params, searchParams }) {
   const { supabase } = await requireAdminPage();
   const { id } = await params;
@@ -49,7 +69,7 @@ export default async function ArtistAdmin({ params, searchParams }) {
   for (const p of projectSongs || []) await ensureSteps(supabase, id, p.id);
   const data = await loadArtist(supabase, id);
   if (!data) notFound();
-  const { artist, rows, next, notes, milestones, files, songs, photoUrl, payments } = data;
+  const { artist, rows, next, notes, milestones, files, songs, photoUrl, payments, road: roadEdits } = data;
   const money = (n) => `$${Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const owed = payments.filter((p) => p.status !== "paid").reduce((a, p) => a + Number(p.amount), 0);
   const hidden = <input type="hidden" name="artist_id" value={artist.id} />;
@@ -83,7 +103,7 @@ export default async function ArtistAdmin({ params, searchParams }) {
 
   // ---------- Which box is open (?view=) and the summaries shown on each box ----------
   const base = `/admin/artists/${artist.id}`;
-  const VIEWS = ["steps", "next", "songs", "timeline", "pricing", "payments", "notes", "files", "details"];
+  const VIEWS = ["steps", "road", "next", "songs", "timeline", "pricing", "payments", "notes", "files", "details"];
   const view = VIEWS.includes(sp?.view) ? sp.view : null;
   const open = (v, extra = "") => `${base}?view=${v}${extra}`;
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -96,6 +116,10 @@ export default async function ArtistAdmin({ params, searchParams }) {
   const upcoming = milestones.find((m) => !m.done && m.happens_on >= todayIso);
   const quoteBadge = savedQuote?.accepted_at ? "Accepted" : savedQuote?.sent_at ? "Quote sent" : savedQuote ? "Draft saved" : "Not started";
   const intakePending = !artist.intake_done_at;
+  // Road to release day for the song picked in Steps (or the artist's own release date).
+  const roadDate = song ? song.release_date : artist.release_date;
+  const roadItems = buildRoadmap(roadDate, songRows, todayIso, roadEdits.filter((e) => (e.song_id || null) === (song?.id || null)));
+  const roadNext = roadItems.find((m) => !m.hidden && !m.release && m.status !== "done");
 
   const needs = [];
   if (unpaid) needs.push({ text: `${plural(unpaid, "payment", "payments")} not received yet`, href: open("payments") });
@@ -107,6 +131,9 @@ export default async function ArtistAdmin({ params, searchParams }) {
     { title: "The release", sub: "What we are doing for their music", boxes: [
       { title: "Steps", icon: "steps", bg: "#E8F3EA", href: open("steps"), badge: `${stepSum.now} of ${stepSum.total} done`,
         summary: projects.length ? `Checklist for each song and for the artist. ${plural(projects.length, "song", "songs")} in progress.` : "Checklist for the artist. Open it to add a song to work on, released or not." },
+      { title: "Road to Release", icon: "road", bg: "#FCE4EF", href: open("road", song ? `&song=${song.id}` : ""),
+        badge: !roadDate ? "No release date" : roadNext ? `Next: ${fmtDate(roadNext.date, "en")}` : "All done",
+        summary: "Deadlines leading up to release day. You and the artist can edit them." },
       { title: "Next steps", icon: "next", bg: "#FFF6D6", href: open("next"), need: nextUs > 0,
         badge: nextUs ? `${nextUs} on us` : nextArtist ? `${nextArtist} on the artist` : "All done",
         summary: "Short to-do list, ours and the artist’s." },
@@ -161,7 +188,7 @@ export default async function ArtistAdmin({ params, searchParams }) {
     Comet: "Content and campaign for each song.",
     Orbit: "Monthly guidance: plans, metrics, opportunities and booking.",
   };
-  const TITLES = { steps: "Steps", next: "Next steps", songs: "Songs", timeline: "Timeline", pricing: "Launchpad price", payments: "Payments", notes: "Notes for the artist", files: "Files", details: "Artist details" };
+  const TITLES = { steps: "Steps", road: "Road to Release", next: "Next steps", songs: "Songs", timeline: "Timeline", pricing: "Launchpad price", payments: "Payments", notes: "Notes for the artist", files: "Files", details: "Artist details" };
 
   return (
     <AdminShell>
@@ -295,6 +322,46 @@ export default async function ArtistAdmin({ params, searchParams }) {
               <button type="submit" className="btn btn--dark btn--sm" style={{ alignSelf: "flex-start" }}>Save steps</button>
             </form>
           </section>
+        </>
+      )}
+
+      {view === "road" && (
+        <>
+          {projects.length > 0 && (
+            <div className="stepsong" style={{ maxWidth: 420 }}>
+              <SongPicker
+                songs={projects.map((p) => ({ id: p.id, title: !p.release_date || p.release_date > todayIso ? `${p.title} · unreleased` : p.title, open: true }))}
+                value={song?.id}
+                base={open("road")}
+                label="Song"
+                lockedNote=""
+                chooseLabel="Choose a song"
+              />
+            </div>
+          )}
+          <section className="panel" id="road-edit">
+            <h2 className="h2">Edit the dates{song ? ` · ${song.title}` : ""}</h2>
+            <p style={{ margin: "0 0 14px", fontSize: 15 }}>
+              Change any date, name or tip, mark a milestone as done, remove it, or add your own. Click &ldquo;Save&rdquo; and the artist sees the changes in their dashboard (they can edit them too).
+              {!projects.length && <> No song to work on yet, so this uses the artist&apos;s release date. Add a song in <a href={open("steps")}>Steps</a> to plan one per song.</>}
+            </p>
+            <RoadEditor
+              items={roadItems}
+              releaseDate={roadDate}
+              artistId={artist.id}
+              songId={song?.id}
+              back={open("road", song ? `&song=${song.id}` : "")}
+              lang="en"
+              t={ROAD_T}
+            />
+          </section>
+          {roadItems.length > 0 && (
+            <section className="panel road-panel" style={{ background: "#fff" }}>
+              <div className="kicker">What the artist sees</div>
+              <h2 className="h2 road-panel__title">Road to Release Day</h2>
+              <Roadmap items={roadItems} lang="en" labels={ROAD_LABELS} />
+            </section>
+          )}
         </>
       )}
 
