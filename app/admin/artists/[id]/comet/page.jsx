@@ -14,7 +14,7 @@ export default async function AdminCometPrice({ params }) {
   const { id } = await params;
   const data = await loadArtist(supabase, id);
   if (!data) notFound();
-  const { artist } = data;
+  const { artist, songs } = data;
   const hasComet = (artist.packages || []).includes("Comet");
 
   return (
@@ -46,7 +46,7 @@ export default async function AdminCometPrice({ params }) {
         <CometPriceCalculator
           artistId={artist.id}
           artistName={artist.name}
-          initial={normalizeCometQuote(artist.comet_quote, cometStartingQuote())}
+          initial={normalizeCometQuote(artist.comet_quote, cometStartingQuote(songs || []))}
           savedAt={artist.comet_quote_updated_at || null}
           saved={!!artist.comet_quote}
           lang={artist.lang}
