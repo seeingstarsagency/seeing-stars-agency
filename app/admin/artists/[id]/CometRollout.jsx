@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { COMET_VERSIONS, ROLLOUT_TX, computeRollout, rolloutText, rolloutWhen } from "../../../../lib/comet-pricing";
+import { COMET_VERSIONS, ROLLOUT_TX, computeRollout, rolloutText, rolloutWhen, shootLabel } from "../../../../lib/comet-pricing";
 import { saveCometRollout, cometRolloutToPayments } from "../../comet-actions";
 import { showToast, toastAfterReload } from "../../Toaster";
 import { Star } from "../../../components";
@@ -110,6 +110,10 @@ export default function CometRollout({ artistId, artistName = "", quote, initial
           <div className="inline" style={{ gap: 8 }}>
             $<input type="number" min="0" aria-label="Off each release after the first" value={r.loyalty} style={{ ...input, width: 56 }} onChange={(e) => set("loyalty", numVal(e.target.value))} /> off each release after the first
           </div>
+          <div className="inline" style={{ gap: 8 }}>
+            Filming sessions per release <input type="number" min="0" max="10" aria-label="Filming sessions per release" value={r.filming} style={{ ...input, width: 52 }} onChange={(e) => set("filming", e.target.value === "" ? "" : Math.min(10, Math.max(0, Math.floor(Number(e.target.value)))))} />
+            <span className="muted" style={{ fontSize: 13 }}>at {money(Number(quote.prices?.filming) || 0)} each (price from the add-ons above)</span>
+          </div>
           <label className="opt" style={{ alignSelf: "flex-start", borderRadius: 12 }}>
             <input type="checkbox" checked={!!r.orbit} onChange={(e) => set("orbit", e.target.checked)} />
             Orbit check-ins during the rollout, $
@@ -123,20 +127,21 @@ export default function CometRollout({ artistId, artistName = "", quote, initial
           <div style={stat}><span style={statN}>{x.ideas}</span><span style={{ fontSize: 13 }}>content ideas</span></div>
           <div style={stat}><span style={statN}>~{x.months}</span><span style={{ fontSize: 13 }}>months ({x.weeks} weeks)</span></div>
           <div style={stat}><span style={statN}>{x.calls}</span><span style={{ fontSize: 13 }}>sessions and check-ins</span></div>
+          {x.shoots > 0 && <div style={stat}><span style={statN}>{x.shoots}</span><span style={{ fontSize: 13 }}>filming sessions</span></div>}
           <div style={stat}><span style={statN}>~{Math.round(x.hours)}</span><span style={{ fontSize: 13 }}>hours of your time</span></div>
         </div>
 
         <div className="tablewrap">
           <table className="table" style={{ minWidth: 460 }}>
-            <thead><tr><th>Release</th><th>Content starts</th><th>Package</th><th style={{ textAlign: "center" }}>Posts</th><th style={{ textAlign: "right" }}>Price</th></tr></thead>
+            <thead><tr><th>Release</th><th>Content starts</th><th>Package</th><th style={{ textAlign: "center" }}>Posts</th><th style={{ textAlign: "center" }}>Filming</th><th style={{ textAlign: "right" }}>Price</th></tr></thead>
             <tbody>
               {x.stages.map((s) => (
                 <tr key={s.n}>
-                  <td>{s.n}</td><td>{rolloutWhen(r.start, s.week)}</td><td>{s.name}</td><td style={{ textAlign: "center" }}>{s.posts}</td>
+                  <td>{s.n}</td><td>{rolloutWhen(r.start, s.week)}</td><td>{s.name}</td><td style={{ textAlign: "center" }}>{s.posts}</td><td style={{ textAlign: "center" }}>{s.shoots || "—"}</td>
                   <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{money(s.amount)}{s.off ? <span className="muted" style={{ display: "block", fontSize: 12 }}>−{money(s.off)}</span> : null}</td>
                 </tr>
               ))}
-              {x.orbitMonths > 0 && <tr><td>·</td><td>Monthly</td><td>Orbit · {x.orbitMonths} months</td><td style={{ textAlign: "center" }}>—</td><td style={{ textAlign: "right" }}>{money(x.orbit)}</td></tr>}
+              {x.orbitMonths > 0 && <tr><td>·</td><td>Monthly</td><td>Orbit · {x.orbitMonths} months</td><td style={{ textAlign: "center" }}>—</td><td style={{ textAlign: "center" }}>—</td><td style={{ textAlign: "right" }}>{money(x.orbit)}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -157,7 +162,7 @@ export default function CometRollout({ artistId, artistName = "", quote, initial
             <div key={s.n} style={rowLine}>
               <span style={{ flex: "1 1 auto", minWidth: 0 }}>
                 <strong>{T.release.replace("{n}", s.n)}</strong> · {T.starts} {rolloutWhen(r.start, s.week, L)}
-                <span style={{ display: "block", fontSize: 14 }}>{s.name} · {T.posts.replace("{p}", s.posts)}</span>
+                <span style={{ display: "block", fontSize: 14 }}>{s.name} · {T.posts.replace("{p}", s.posts)}{s.shoots ? ` · ${shootLabel(T, s.shoots)}` : ""}</span>
                 {s.off > 0 && <span style={{ display: "block", fontSize: 13, color: "#C2457E" }}>{T.off.replace("{v}", money(s.off))}</span>}
               </span>
               <span style={{ fontWeight: 600 }}>{money(s.amount)}</span>
@@ -175,7 +180,7 @@ export default function CometRollout({ artistId, artistName = "", quote, initial
           </div>
           <div className="stack" style={{ gap: 4, fontSize: 14 }}>
             <div style={{ display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span>{T.pay}</span></div>
-            <div style={{ display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span>{T.you}</span></div>
+            <div style={{ display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span>{x.shoots ? T.youFilm : T.you}</span></div>
             <div style={{ display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span>{T.portal}</span></div>
           </div>
         </aside>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { COMET_ITEMS, COMET_ADDONS, COMET_VERSIONS, COMET_TX, computeCometQuote, cometGroups, cometQuoteText, applyCometVersion, lineOf } from "../../../../lib/comet-pricing";
+import { COMET_ITEMS, COMET_ADDONS, COMET_VERSIONS, COMET_TX, computeCometQuote, cometGroups, cometQuoteText, applyCometVersion, lineOf, qtyOf, whoDoes } from "../../../../lib/comet-pricing";
 import { saveCometQuote, cometQuoteToPayments } from "../../comet-actions";
 import { showToast, toastAfterReload } from "../../Toaster";
 import { Star } from "../../../components";
@@ -180,7 +180,7 @@ export default function CometPriceCalculator({ artistId, artistName = "", initia
             <span className="disp" style={{ fontSize: 40, fontWeight: 900, fontVariantNumeric: "tabular-nums" }}>{money(c.total)}</span>
           </div>
           <div className="stack" style={{ gap: 4, fontSize: 14 }}>
-            <div style={{ display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span>{q.on.editing ? TX.youEdit : TX.you}</span></div>
+            <div style={{ display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span>{whoDoes(TX, q.on.filming && qtyOf(q, COMET_ADDONS[0]) > 0, q.on.editing)}</span></div>
             <div style={{ display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span>{TX.portal}</span></div>
           </div>
           <div className="muted" style={{ fontSize: 13 }}>{TX.promise}</div>
