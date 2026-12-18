@@ -163,6 +163,17 @@ export async function toggleProjectSong(formData) {
   redirect(`/admin/artists/${id}?view=songs${on ? `&song=${songId}` : ""}`);
 }
 
+// Add a song to work on from the Steps box (often unreleased): it becomes an agency project with its own steps.
+export async function addProjectSong(formData) {
+  const supabase = await requireAdmin();
+  const id = str(formData, "artist_id", 60);
+  const date = str(formData, "release_date", 10);
+  const songId = await makeProjectSong(supabase, id, str(formData, "title", 200), /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null);
+  revalidatePath(`/admin/artists/${id}`);
+  revalidatePath("/dashboard");
+  redirect(`/admin/artists/${id}?view=steps${songId ? `&song=${songId}&ok=song_added` : ""}`);
+}
+
 export async function addNextStep(formData) {
   const supabase = await requireAdmin();
   const id = str(formData, "artist_id", 60);
