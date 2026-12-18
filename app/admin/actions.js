@@ -176,6 +176,22 @@ export async function addProjectSong(formData) {
   redirect(`/admin/artists/${id}?view=steps${pkg ? `&pkg=${encodeURIComponent(pkg)}` : ""}${songId ? `&song=${songId}&ok=song_added` : ""}`);
 }
 
+// Fix a song's title or release date (from the Steps box).
+export async function updateSong(formData) {
+  const supabase = await requireAdmin();
+  const id = str(formData, "artist_id", 60);
+  const songId = str(formData, "song_id", 60);
+  const title = str(formData, "title", 200);
+  const date = str(formData, "release_date", 10);
+  if (title) {
+    await supabase.from("songs").update({ title, release_date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null }).eq("id", songId).eq("artist_id", id);
+  }
+  revalidatePath(`/admin/artists/${id}`);
+  revalidatePath("/dashboard");
+  const pkg = str(formData, "pkg", 20);
+  redirect(`/admin/artists/${id}?view=steps${pkg ? `&pkg=${encodeURIComponent(pkg)}` : ""}&song=${songId}&ok=saved`);
+}
+
 export async function addNextStep(formData) {
   const supabase = await requireAdmin();
   const id = str(formData, "artist_id", 60);
