@@ -36,7 +36,8 @@ export async function saveAstroQuote(artistId, data, total) {
     .from("artists")
     .update({ astro_quote: { ...data, total: amount }, astro_quote_updated_at: new Date().toISOString() })
     .eq("id", id);
-  revalidatePath(`/admin/artists/${id}/astro`);
+  revalidatePath(`/admin/artists/${id}/astro/price`);
+  revalidatePath(`/admin/artists/${id}`);
   return error ? { error: error.message } : { ok: true };
 }
 
