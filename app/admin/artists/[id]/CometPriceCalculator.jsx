@@ -119,6 +119,7 @@ export default function CometPriceCalculator({ artistId, artistName = "", initia
             {Object.entries(COMET_VERSIONS).map(([k, V]) => (
               <button key={k} type="button" className="small-btn" onClick={() => update((n) => { applyCometVersion(n, k); })}>{V.name} · {money(k === "mini" ? c.mini : c.full)}</button>
             ))}
+            <a href="#comet-rollout" className="small-btn" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }} onClick={(e) => { const el = document.getElementById("comet-rollout"); if (el) { e.preventDefault(); el.scrollIntoView({ behavior: "smooth", block: "start" }); } }}>Full rollout · several songs ↓</a>
           </div>
         </div>
 
