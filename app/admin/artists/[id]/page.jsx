@@ -21,7 +21,7 @@ import { spotifyConfigured } from "../../../../lib/env";
 import {
   updateArtist, updateSteps, addNextStep, toggleNextStep, addNote, addMilestone,
   toggleMilestone, deleteItem, resendInvite, addSong, importAppleSongs, importSpotifySongs, toggleProjectSong,
-  addPayment, togglePayment, setPaymentDate,
+  addPayment, togglePayment, setPaymentDate, addProjectSong,
 } from "../../actions";
 
 function Del({ artistId, table, id }) {
@@ -100,7 +100,7 @@ export default async function ArtistAdmin({ params, searchParams }) {
   const groups = [
     { title: "The release", sub: "What we are doing for their music", boxes: [
       { title: "Steps", icon: "steps", bg: "#E8F3EA", href: open("steps"), badge: `${stepSum.now} of ${stepSum.total} done`,
-        summary: projects.length ? `Checklist for each song and for the artist. ${plural(projects.length, "song", "songs")} in progress.` : "Checklist for the artist. Mark a song as agency project to give it its own steps." },
+        summary: projects.length ? `Checklist for each song and for the artist. ${plural(projects.length, "song", "songs")} in progress.` : "Checklist for the artist. Open it to add a song to work on, released or not." },
       { title: "Next steps", icon: "next", bg: "#FFF6D6", href: open("next"), need: nextUs > 0,
         badge: nextUs ? `${nextUs} on us` : nextArtist ? `${nextArtist} on the artist` : "All done",
         summary: "Short to-do list, ours and the artist’s." },
@@ -178,7 +178,7 @@ export default async function ArtistAdmin({ params, searchParams }) {
             aside={projects.length > 0 && (
               <div className="stepsong">
                 <SongPicker
-                  songs={projects.map((p) => ({ id: p.id, title: p.title, open: true }))}
+                  songs={projects.map((p) => ({ id: p.id, title: !p.release_date || p.release_date > todayIso ? `${p.title} · unreleased` : p.title, open: true }))}
                   value={song?.id}
                   base={open("steps")}
                   label="Song"
@@ -188,6 +188,19 @@ export default async function ArtistAdmin({ params, searchParams }) {
               </div>
             )}
           />
+
+          <section className="panel panel--yellow" aria-labelledby="addsong-title">
+            <h2 className="h2" id="addsong-title">Add a song to work on</h2>
+            <p style={{ margin: "0 0 12px", fontSize: 15 }}>For songs that aren&apos;t out yet too. The song gets its own steps, and you can pick it in the Song menu.</p>
+            <form action={addProjectSong} className="inline">
+              {hidden}
+              <input name="title" className="input" placeholder="Song title" aria-label="Song title" required style={{ flex: "2 1 240px" }} />
+              <label className="paydate">Planned release <span className="muted" style={{ fontWeight: 400 }}>(optional)</span>
+                <input name="release_date" type="date" className="input" />
+              </label>
+              <PendingSubmit className="btn btn--dark btn--sm" pendingText="Adding…">Add song</PendingSubmit>
+            </form>
+          </section>
 
           <section className="panel" id="steps">
             <div className="steps__head">
@@ -203,7 +216,7 @@ export default async function ArtistAdmin({ params, searchParams }) {
               {songRows.length ? (
                 <StepsTable rows={songRows} lang="en" pillars={SONG_PILLARS} renderStatus={statusSelect} />
               ) : (
-                <p style={{ margin: 0, fontSize: 15 }}>No agency project yet. In <a href={open("songs")}>Songs</a>, mark a song as &ldquo;Agency project&rdquo; to give it its own steps.</p>
+                <p style={{ margin: 0, fontSize: 15 }}>No song to work on yet. Add one above, or in <a href={open("songs")}>Songs</a> mark a song as &ldquo;Agency project&rdquo;.</p>
               )}
               <h3 className="h3" style={{ margin: "12px 0 0" }}>Once per artist · memberships and brand</h3>
               <StepsTable rows={artistRows} lang="en" pillars={["membership", "brand"]} renderStatus={statusSelect} />
