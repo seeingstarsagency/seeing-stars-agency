@@ -1458,3 +1458,21 @@ button.btn { cursor: pointer; }
   .roadedit__row > :nth-child(3), .roadedit__row > :nth-child(4) { grid-column: 1 / -1; }
   .roadedit__row--head { display: none; }
 }
+
+/* Comet questionnaire editor (admin) */
+.cq > summary { list-style: none; }
+.cq > summary::-webkit-details-marker { display: none; }
+.cq__section { border: 1.5px solid var(--ink); border-radius: 16px; padding: 6px 16px 16px; margin: 0; display: flex; flex-direction: column; gap: 10px; background: #FFFCF4; }
+.cq__section legend { padding: 0 6px; }
+.cq__title { font-weight: 800; font-size: 18px; min-width: 260px; }
+.cq__row { display: grid; grid-template-columns: 26px minmax(200px, 2fr) 130px minmax(160px, 1.2fr) 90px; gap: 8px; align-items: start; padding-top: 10px; border-top: 1px dashed rgba(30, 27, 46, .2); }
+.cq__row .input { margin: 0; min-width: 0; font-size: 14px; }
+.cq__n { font-weight: 800; padding-top: 8px; text-align: center; }
+.cq__row--new { background: #fff; border: 1.5px dashed var(--ink); border-radius: 12px; padding: 10px 8px; }
+.cq__row .roadedit__rm { padding-top: 8px; }
+@media (max-width: 760px) {
+  .cq__row { grid-template-columns: 26px 1fr 1fr; }
+  .cq__label { grid-column: 2 / -1; }
+  .cq__opts { grid-column: 2 / -1; }
+  .cq__title { min-width: 0; width: 100%; }
+}

@@ -81,7 +81,11 @@ export default async function Dashboard({ searchParams }) {
 
   const { artist, rows, next, notes, milestones, files, songs, photoUrl, calendar, payments, road: roadEdits } = data;
   // First visit: the artist fills in the Launchpad questionnaire before anything else.
-  if (!isAdmin && !artist.intake_done_at) redirect("/dashboard/intake");
+  // The Launchpad questionnaire is for Launchpad artists (and anyone without a package yet).
+  const launchpadIntake = !(artist.packages || []).length || artist.packages.includes("Launchpad");
+  if (!isAdmin && launchpadIntake && !artist.intake_done_at) redirect("/dashboard/intake");
+  // A Comet questionnaire the agency sent and the artist hasn't answered yet.
+  const cometAsk = artist.comet_form?.sent_at && !artist.comet_form.answered_at;
   const { projects, current: song, songRows, artistRows, allRows } = songScope(artist, songs, rows, sp?.song);
   const recs = recommendations(allRows, artist.packages || []);
 
@@ -217,7 +221,13 @@ export default async function Dashboard({ searchParams }) {
 
 
             {sp?.welcome && <div className="alert alert--ok" role="status">{t.iDone}</div>}
-            {isAdmin && !artist.intake_done_at && <div className="alert" role="status">Preview: this artist hasn't filled in the Launchpad questionnaire yet. They'll see it first when they log in.</div>}
+            {cometAsk && (
+              <a href={isAdmin ? `/dashboard/comet?artist=${artist.id}` : "/dashboard/comet"} className="alert alert--ok" style={{ display: "block", textDecoration: "none", color: "inherit" }}>
+                <strong>{artist.comet_form.lang === "es" ? "Tienes un cuestionario de Comet por responder." : "You have a Comet questionnaire to fill in."}</strong>{" "}
+                {artist.comet_form.lang === "es" ? "Nos ayuda a crear tus ideas de contenido. Ábrelo aquí →" : "It helps us come up with your content ideas. Open it here →"}
+              </a>
+            )}
+            {isAdmin && launchpadIntake && !artist.intake_done_at && <div className="alert" role="status">Preview: this artist hasn't filled in the Launchpad questionnaire yet. They'll see it first when they log in.</div>}
 
             {songs.length > 0 && (
               <section className="songbar" aria-label={t.songPickerLabel}>

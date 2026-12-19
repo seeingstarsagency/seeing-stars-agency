@@ -115,7 +115,10 @@ export default async function ArtistAdmin({ params, searchParams }) {
   const todayIso = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
   const upcoming = milestones.find((m) => !m.done && m.happens_on >= todayIso);
   const quoteBadge = savedQuote?.accepted_at ? "Accepted" : savedQuote?.sent_at ? "Quote sent" : savedQuote ? "Draft saved" : "Not started";
-  const intakePending = !artist.intake_done_at;
+  const launchpadIntake = !(artist.packages || []).length || artist.packages.includes("Launchpad");
+  const intakePending = launchpadIntake && !artist.intake_done_at;
+  const cq = artist.comet_form;
+  const cqBadge = !cq ? ((artist.packages || []).includes("Comet") ? "Not sent yet" : null) : cq.answered_at ? "Answered" : cq.sent_at ? "Sent, waiting" : "Draft";
   // Road to release day for the song picked in Steps (or the artist's own release date).
   const roadDate = song ? song.release_date : artist.release_date;
   const roadItems = buildRoadmap(roadDate, songRows, todayIso, roadEdits.filter((e) => (e.song_id || null) === (song?.id || null)));
@@ -166,9 +169,11 @@ export default async function ArtistAdmin({ params, searchParams }) {
       { title: "Artist details", icon: "details", bg: "#F1EFEA", href: open("details"), need: !artist.email,
         badge: artist.email ? "Complete" : "Email missing",
         summary: "Name, email, language, packages and invitation." },
-      { title: "Questionnaire", icon: "questionnaire", bg: "#E3F1F8", href: `${base}/questionnaire`,
-        need: !!artist.user_id && intakePending, badge: intakePending ? "Pending" : "Done",
+      { title: "Launchpad questionnaire", icon: "questionnaire", bg: "#E3F1F8", href: `${base}/questionnaire`,
+        need: !!artist.user_id && intakePending, badge: intakePending ? "Pending" : artist.intake_done_at ? "Done" : "Not needed",
         summary: "Their answers from the start." },
+      { title: "Comet questionnaire", icon: "questionnaire", bg: "#E6EEFA", href: `${base}/comet-questionnaire`, badge: cqBadge,
+        summary: "Content questions, Mini or Full. Edit them, then send." },
       { title: "Astro · Brandbook", icon: "astro", bg: "#FFF6D6", href: `${base}/astro`, badge: (artist.packages || []).includes("Astro") ? "In their package" : null,
         summary: "Artist DNA, voice guide, visuals, bios and EPK." },
       { title: "Final report", icon: "report", bg: "#F1EFEA", href: `/report?artist=${artist.id}`, badge: null,

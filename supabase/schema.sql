@@ -370,3 +370,8 @@ create policy "admin all" on public.road_items for all using (public.is_admin())
 grant select on public.road_items to authenticated;
 grant all on public.road_items to service_role;
 revoke all on public.road_items from anon;
+
+-- ============ COMET QUESTIONNAIRE (December 2026) ============
+-- The Comet questionnaire the agency wrote for this artist (from the Mini or Full template, edited per artist),
+-- with the artist's answers: { kind, lang, sections, sent_at, answers, answered_at }. See lib/comet-questions.js.
+alter table public.artists add column if not exists comet_form jsonb;
