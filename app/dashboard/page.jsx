@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getViewer } from "../../lib/supabase";
 import { loadArtist } from "../../lib/artist-data";
 import { getLang, T, PKG_BLURB, pick } from "../../lib/i18n";
-import { recommendations, SONG_PILLARS, STEPS, rowsInPlan } from "../../lib/steps";
+import { recommendations, SONG_PILLARS, STEPS, rowsInPlan, planPackages } from "../../lib/steps";
 import { songScope } from "../../lib/song-scope";
 import SongPicker from "../SongPicker";
 import { browserConfig } from "../../lib/env";
@@ -150,7 +150,7 @@ export default async function Dashboard({ searchParams }) {
   );
   const adminHidden = isAdmin ? <input type="hidden" name="artist_id" value={artist.id} /> : null;
   // A monthly membership (set by the admin) unlocks everything.
-  const hasPkg = (p) => !!artist.monthly_member || (artist.packages || []).includes(p);
+  const hasPkg = (p) => !!artist.monthly_member || planPackages(artist.packages).includes(p);
   const releaseLocked = !hasPkg("Launchpad");
   const contentLocked = !hasPkg("Astro");
   const brandLocked = !hasPkg("Astro");

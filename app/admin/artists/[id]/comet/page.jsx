@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { AdminShell, requireAdminPage } from "../../../shell";
 import { loadArtist } from "../../../../../lib/artist-data";
+import { planPackages } from "../../../../../lib/steps";
 import CometQuotes from "../CometQuotes";
 import { cometStartingQuote, normalizeCometQuote, normalizeRollout } from "../../../../../lib/comet-pricing";
 
@@ -15,7 +16,7 @@ export default async function AdminCometPrice({ params }) {
   const data = await loadArtist(supabase, id);
   if (!data) notFound();
   const { artist, songs } = data;
-  const hasComet = (artist.packages || []).includes("Comet");
+  const hasComet = planPackages(artist.packages).includes("Comet");
 
   return (
     <AdminShell>

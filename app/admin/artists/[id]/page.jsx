@@ -3,7 +3,7 @@ import ConfirmSubmit from "../../ConfirmSubmit";
 import { notFound } from "next/navigation";
 import { AdminShell, requireAdminPage, OK_MSG } from "../../shell";
 import { loadArtist } from "../../../../lib/artist-data";
-import { PACKAGES, STATUS, SONG_PILLARS, rowsInPlan, summarize, stepPackage } from "../../../../lib/steps";
+import { PACKAGES, PACKAGE_OPTIONS, planPackages, STATUS, SONG_PILLARS, rowsInPlan, summarize, stepPackage } from "../../../../lib/steps";
 import { ensureSteps } from "../../../../lib/steps-db";
 import { songScope } from "../../../../lib/song-scope";
 import { ProgressSummary, StepsTable } from "../../../progress";
@@ -118,7 +118,7 @@ export default async function ArtistAdmin({ params, searchParams }) {
   const launchpadIntake = !(artist.packages || []).length || artist.packages.includes("Launchpad");
   const intakePending = launchpadIntake && !artist.intake_done_at;
   const cq = artist.comet_form;
-  const cqBadge = !cq ? ((artist.packages || []).includes("Comet") ? "Not sent yet" : null) : cq.answered_at ? "Answered" : cq.sent_at ? "Sent, waiting" : "Draft";
+  const cqBadge = !cq ? (planPackages(artist.packages).includes("Comet") ? "Not sent yet" : null) : cq.answered_at ? "Answered" : cq.sent_at ? "Sent, waiting" : "Draft";
   // Road to release day for the song picked in Steps (or the artist's own release date).
   const roadDate = song ? song.release_date : artist.release_date;
   const roadItems = buildRoadmap(roadDate, songRows, todayIso, roadEdits.filter((e) => (e.song_id || null) === (song?.id || null)));
@@ -150,7 +150,7 @@ export default async function ArtistAdmin({ params, searchParams }) {
       { title: "Launchpad Price", icon: "pricing", bg: "#FCE4EF", href: open("pricing"), badge: quoteBadge,
         summary: "Their Launchpad quote and the agreement." },
       { title: "Comet price", icon: "pricing", bg: "#E6EEFA", href: `${base}/comet`,
-        badge: artist.comet_quote?.prices ? `${money(Number(artist.comet_quote.total) || 0)} saved` : artist.comet_quote?.rollout ? "Rollout saved" : (artist.packages || []).includes("Comet") ? "In their package" : null,
+        badge: artist.comet_quote?.prices ? `${money(Number(artist.comet_quote.total) || 0)} saved` : artist.comet_quote?.rollout ? "Rollout saved" : planPackages(artist.packages).includes("Comet") ? "In their package" : null,
         summary: "Comet quote for one release, or a full rollout." },
       { title: "Astro price", icon: "pricing", bg: "#FFF6D6", href: `${base}/astro/price`,
         badge: artist.astro_quote ? `${money(Number(artist.astro_quote.total) || 0)} saved` : (artist.packages || []).includes("Astro") ? "In their package" : null,
@@ -181,7 +181,7 @@ export default async function ArtistAdmin({ params, searchParams }) {
     ] },
   ];
   // Steps: one tab per package the artist bought (all four if none is set yet).
-  const pkgTabs = (artist.packages || []).length ? PACKAGES.filter((k) => artist.packages.includes(k)) : PACKAGES;
+  const pkgTabs = (artist.packages || []).length ? PACKAGES.filter((k) => planPackages(artist.packages).includes(k)) : PACKAGES;
   const pkgTab = pkgTabs.includes(sp?.pkg) ? sp.pkg : pkgTabs[0];
   const songTab = pkgTab === "Launchpad" || pkgTab === "Comet";
   const inTab = (r) => stepPackage(r.step_key) === pkgTab;
@@ -648,7 +648,7 @@ export default async function ArtistAdmin({ params, searchParams }) {
               <fieldset>
                 <legend>Packages purchased</legend>
                 <div className="opts">
-                  {PACKAGES.map((p) => (
+                  {PACKAGE_OPTIONS.map((p) => (
                     <label key={p} className="opt"><input type="checkbox" name="packages" value={p} defaultChecked={(artist.packages || []).includes(p)} /> {p}</label>
                   ))}
                 </div>

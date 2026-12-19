@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getViewer, supabaseAdmin } from "../../lib/supabase";
-import { PACKAGES } from "../../lib/steps";
+import { PACKAGE_OPTIONS } from "../../lib/steps";
 import { ensureSteps, makeProjectSong } from "../../lib/steps-db";
 import { SITE_URL, spotifyConfigured } from "../../lib/env";
 import { SECTIONS, readAnswers, cleanUrl } from "../../lib/questions";
@@ -54,7 +54,7 @@ export async function createArtist(formData) {
     answers = data?.answers || {};
   }
 
-  const packages = formData.getAll("packages").map(String).filter((p) => PACKAGES.includes(p));
+  const packages = formData.getAll("packages").map(String).filter((p) => PACKAGE_OPTIONS.includes(p));
   const lang = formData.get("lang") === "es" ? "es" : "en";
   const { data: artist, error } = await supabase
     .from("artists")
@@ -118,7 +118,7 @@ export async function updateArtist(formData) {
       name: str(formData, "name"),
       email: str(formData, "email").toLowerCase() || null,
       lang: formData.get("lang") === "es" ? "es" : "en",
-      packages: formData.getAll("packages").map(String).filter((p) => PACKAGES.includes(p)),
+      packages: formData.getAll("packages").map(String).filter((p) => PACKAGE_OPTIONS.includes(p)),
       monthly_member: formData.get("monthly_member") === "on",
       single_title: str(formData, "single_title") || null,
       release_date: str(formData, "release_date", 10) || null,

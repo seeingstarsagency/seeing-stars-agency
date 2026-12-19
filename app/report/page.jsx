@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getViewer } from "../../lib/supabase";
 import { loadArtist } from "../../lib/artist-data";
 import { getLang, T, pick, PKG_BLURB } from "../../lib/i18n";
-import { STEPS, summarize, recommendations, rowsInPlan } from "../../lib/steps";
+import { STEPS, summarize, recommendations, rowsInPlan, planPackages } from "../../lib/steps";
 import { songScope } from "../../lib/song-scope";
 import { AppHeader, StarIcon, fmtDate } from "../ui";
 import PrintButton from "./PrintButton";
@@ -97,7 +97,7 @@ export default async function Report({ searchParams }) {
             <ul style={{ margin: 0, paddingLeft: 20, fontSize: 15, lineHeight: 1.8 }}>
               {open.map((r) => {
                 const st = byKey[r.step_key];
-                const outside = r.status === "pending" && st.pkg && !packages.includes(st.pkg);
+                const outside = r.status === "pending" && st.pkg && !planPackages(packages).includes(st.pkg);
                 return (
                   <li key={r.step_key}>
                     <strong>{pick(lang, st)}:</strong>{" "}
