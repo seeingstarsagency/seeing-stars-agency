@@ -3,6 +3,7 @@
 const ICONS = {
   steps: "M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2",
   next: "M5 12h14M13 6l6 6-6 6",
+  road: "M5 21V4M5 4h12l-2.5 4L17 12H5",
   timeline: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
   songs: "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
   pricing: "M3 12V4h8l10 10-8 8zM7.5 7.5h.01",

@@ -4,7 +4,9 @@ import { Star } from "./components";
 
 const STAR = { done: "#F2C94C", in_progress: "#9CCBE0", soon: "#F4A6C9", late: "#F28C8C", upcoming: "#FFFFFF" };
 
-export default function Roadmap({ items, lang, labels }) {
+export default function Roadmap({ items: all, lang, labels }) {
+  // Milestones someone removed stay out of the timeline.
+  const items = all.filter((m) => !m.hidden);
   const locale = lang === "es" ? "es-US" : "en-US";
   const fmt = (d, o) => new Date(`${d}T12:00:00Z`).toLocaleDateString(locale, { ...o, timeZone: "UTC" });
   const pick = (o) => (lang === "es" ? o.es : o.en);
@@ -35,7 +37,7 @@ export default function Roadmap({ items, lang, labels }) {
           </div>
           <div className="road__card">
             <div className="road__title">{pick(m)}</div>
-            <div className="road__tip">{pick(m.tip)}</div>
+            <div className="road__tip">{pick(m.tip)}{m.by && labels.editedBy && <span className="road__by">{labels.editedBy(m.by)}</span>}</div>
             <span className={`road__when road__when--${m.release ? "release" : m.status}`}>{when(m)}</span>
           </div>
         </li>

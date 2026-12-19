@@ -345,3 +345,33 @@ alter table public.artist_quotes add column if not exists agreement_path text;
 -- The exact agreement file that went out with the quote, so the quote page shows (and the record keeps)
 -- the version the artist accepted, even if a newer file is uploaded later.
 alter table public.artist_quotes add column if not exists sent_agreement text;
+
+-- ============ ROAD TO RELEASE DAY EDITS (December 2026) ============
+-- Changes to a song's "Road to release day" made by the agency or the artist.
+-- A row with base_key changes one suggested milestone (lib/roadmap.js); a row without it is an extra milestone.
+-- song_id null = the artist's own release date (no agency song yet). happens_on null = keep following the release date.
+create table if not exists public.road_items (
+  id uuid primary key default gen_random_uuid(),
+  artist_id uuid not null references public.artists(id) on delete cascade,
+  song_id uuid references public.songs(id) on delete cascade,
+  base_key text,
+  happens_on date,
+  title text,
+  tip text,
+  done boolean,
+  hidden boolean not null default false,
+  updated_by text not null default 'agency' check (updated_by in ('agency','artist')),
+  updated_at timestamptz not null default now()
+);
+create index if not exists road_items_artist on public.road_items(artist_id, song_id);
+alter table public.road_items enable row level security;
+create policy "read own" on public.road_items for select using (artist_id = public.my_artist_id());
+create policy "admin all" on public.road_items for all using (public.is_admin()) with check (public.is_admin());
+grant select on public.road_items to authenticated;
+grant all on public.road_items to service_role;
+revoke all on public.road_items from anon;
+
+-- ============ COMET QUESTIONNAIRE (December 2026) ============
+-- The Comet questionnaire the agency wrote for this artist (from the Mini or Full template, edited per artist),
+-- with the artist's answers: { kind, lang, sections, sent_at, answers, answered_at }. See lib/comet-questions.js.
+alter table public.artists add column if not exists comet_form jsonb;

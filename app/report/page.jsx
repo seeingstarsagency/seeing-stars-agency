@@ -28,8 +28,8 @@ export default async function Report({ searchParams }) {
   const s = summarize(rowsInPlan(rows, artist.packages, artist.monthly_member));
   const byKey = Object.fromEntries(STEPS.map((x) => [x.key, x]));
   const packages = artist.packages || [];
-  const done = rows.filter((r) => r.status === "done").sort((a, b) => String(a.done_on).localeCompare(String(b.done_on)));
-  const open = rows.filter((r) => r.status === "in_progress" || r.status === "pending");
+  const done = rows.filter((r) => byKey[r.step_key] && r.status === "done").sort((a, b) => String(a.done_on).localeCompare(String(b.done_on)));
+  const open = rows.filter((r) => byKey[r.step_key] && (r.status === "in_progress" || r.status === "pending"));
   const recs = recommendations(rows, packages);
   const path = (isAdmin ? `/report?artist=${artist.id}` : "/report?") + (song ? `${isAdmin ? "&" : ""}song=${song.id}` : "");
   const back = isAdmin ? `/admin/artists/${artist.id}` : "/dashboard";

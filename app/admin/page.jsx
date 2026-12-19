@@ -70,7 +70,7 @@ export default async function Admin({ searchParams }) {
                   const waitUs = w.find((n) => n.owner === "agency");
                   return (
                     <tr key={a.id}>
-                      <td style={{ fontWeight: 600 }}><a href={`/admin/artists/${a.id}`} className="artist-link">{a.name}</a>{a.user_id && !a.intake_done_at && <span className="muted"> · questionnaire pending</span>}{a.closed_at && <span className="muted"> · closed</span>}{!a.user_id && <span className="muted"> · no account</span>}</td>
+                      <td style={{ fontWeight: 600 }}><a href={`/admin/artists/${a.id}`} className="artist-link">{a.name}</a>{a.user_id && !a.intake_done_at && (!(a.packages || []).length || a.packages.includes("Launchpad")) && <span className="muted"> · questionnaire pending</span>}{a.closed_at && <span className="muted"> · closed</span>}{!a.user_id && <span className="muted"> · no account</span>}</td>
                       <td>{(a.packages || []).join(" + ") || "—"}</td>
                       <td style={{ minWidth: 160 }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
