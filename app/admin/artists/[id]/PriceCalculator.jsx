@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { FIXED_ITEMS, ARTIST_ITEMS, SONG_ITEMS, computeQuote, quoteGroups, quoteText } from "../../../../lib/pricing";
+import { FIXED_ITEMS, ARTIST_ITEMS, SONG_ITEMS, computeQuote, launchpadLines, quoteText } from "../../../../lib/pricing";
+import useQuoteText from "./useQuoteText";
 import { saveQuote, quoteToPayments, sendQuote } from "../../actions";
 import { showToast, toastAfterReload } from "../../Toaster";
 import { Star } from "../../../components";
@@ -63,8 +64,10 @@ export default function PriceCalculator({ artistId, artistName = "", hasEmail = 
     window.location.href = `/admin/artists/${artistId}?view=payments`;
   }
 
-  const groups = quoteGroups(q, c);
   const L = lang === "es" ? "es" : "en";
+  const P = launchpadLines(q, c, L);
+  const qt = useQuoteText(q.text, (t) => update((n) => { n.text = t; }));
+  const ed = qt.editing;
   const TX = {
     en: { nothing: "Nothing to do on this song.", disc: "Includes a {p}% discount", rush: "Rush (release in less than 21 days)", min: "Adjustment to the minimum price",
       dash: "Includes access to your own artist dashboard, where you can manage all your information in one place.",
@@ -223,18 +226,20 @@ export default function PriceCalculator({ artistId, artistName = "", hasEmail = 
               <strong className="disp" style={{ fontSize: 22, lineHeight: 1.15 }}>Artist Quote - {artistName}</strong>
               <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 600 }}>
                 <Star size={22} fill={LAUNCHPAD_COLOR} stroke="#1E1B2E" strokeWidth={4} />
-                Launchpad
+                {ed ? qt.field("sub", P.sub.auto, { label: "Quote subtitle", style: { minHeight: 34, fontWeight: 600 } }) : P.sub.text}
               </span>
             </div>
-            {groups.map((g, j) => (
-              <div key={j} style={{ display: "flex", flexDirection: "column", gap: 3, paddingBottom: 8, borderBottom: "1px solid rgba(30,27,46,.15)" }}>
+            {P.groups.map((g) => (
+              <div key={g.key} style={{ display: "flex", flexDirection: "column", gap: ed ? 6 : 3, paddingBottom: 8, borderBottom: "1px solid rgba(30,27,46,.15)" }}>
                 <div style={{ display: "flex", alignItems: "baseline", gap: 12, fontWeight: 600, fontSize: 15, lineHeight: 1.35, fontVariantNumeric: "tabular-nums" }}>
-                  <span style={{ flex: "1 1 auto", minWidth: 0, overflowWrap: "anywhere" }}>{g.title[L]}</span>
+                  {ed ? qt.field(g.title.key, g.title.auto, { label: `Title: ${g.title.auto}`, style: { minHeight: 34, fontWeight: 600 } })
+                    : <span style={{ flex: "1 1 auto", minWidth: 0, overflowWrap: "anywhere" }}>{g.title.text}</span>}
                   <span style={{ flex: "0 0 auto", whiteSpace: "nowrap" }}>{money(g.amount)}</span>
                 </div>
-                {g.areas.length ? g.areas.map((a) => (
-                  <div key={a.key} style={{ fontSize: 14, lineHeight: 1.4, paddingLeft: 18, position: "relative" }}><span style={{ position: "absolute", left: 0 }}>✓</span>{a[L]}</div>
-                )) : <div className="muted" style={{ fontSize: 14 }}>{TX.nothing}</div>}
+                {g.areas.map((a) => ed
+                  ? <div key={a.key} style={{ paddingLeft: 18 }}>{qt.field(a.key, a.auto, { label: `Line: ${a.auto}`, style: { fontSize: 14 } })}</div>
+                  : a.text.trim() && <div key={a.key} style={{ fontSize: 14, lineHeight: 1.4, paddingLeft: 18, position: "relative", whiteSpace: "pre-line" }}><span style={{ position: "absolute", left: 0 }}>✓</span>{a.text}</div>)}
+                {!g.areas.length && <div className="muted" style={{ fontSize: 14 }}>{TX.nothing}</div>}
                 {g.discount > 0 && <div style={{ fontSize: 13, color: "#C2457E" }}>{TX.disc.replace("{p}", g.discountPct)}</div>}
               </div>
             ))}
@@ -247,8 +252,11 @@ export default function PriceCalculator({ artistId, artistName = "", hasEmail = 
               <span>Total</span>
               <span className="disp" style={{ fontSize: 40, fontWeight: 900, fontVariantNumeric: "tabular-nums" }}>{money(c.total)}</span>
             </div>
-            <div style={{ fontSize: 14, display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span>{TX.dash}</span></div>
-            <div className="muted" style={{ fontSize: 13 }}>{TX.fees}</div>
+            {P.notes.map((n) => ed
+              ? <div key={n.key}>{qt.field(n.key, n.auto, { label: n.key === "extra" ? "Extra line" : `Note: ${n.auto}`, placeholder: n.key === "extra" ? "Add a line of your own (optional)" : undefined, style: { fontSize: 14 } })}</div>
+              : !n.text.trim() ? null
+              : n.key === "fees" ? <div key={n.key} className="muted" style={{ fontSize: 13, whiteSpace: "pre-line" }}>{n.text}</div>
+              : <div key={n.key} style={{ fontSize: 14, display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span style={{ whiteSpace: "pre-line" }}>{n.text}</span></div>)}
           </aside>
 
           {/* Internal tools: not part of what the artist sees. */}
@@ -277,8 +285,9 @@ export default function PriceCalculator({ artistId, artistName = "", hasEmail = 
             {!accepted && !confirmSend && dirty && hasEmail && <div className="muted" style={{ fontSize: 13 }}>Save the quote first to send it.</div>}
             {!accepted && !hasEmail && <div className="muted" style={{ fontSize: 13 }}>Add the artist&apos;s email in Artist details to send the quote.</div>}
             {!accepted && sentInfo?.sentAt && <div className="muted" style={{ fontSize: 13 }}>Sent {fmtDay(sentInfo.sentAt)}{sentInfo.expiresAt ? ` · link open until ${fmtDay(sentInfo.expiresAt)}` : ""}{sentInfo.link ? <> · <a href={sentInfo.link} target="_blank" rel="noopener noreferrer">open their page</a></> : ""}</div>}
+            {qt.controls}
             <button type="button" className="small-btn small-btn--dark" onClick={save} disabled={busy || !dirty}>{dirty ? "Save quote" : "Saved"}</button>
-            <button type="button" className="small-btn small-btn--dark" onClick={downloadPdf} disabled={pdfBusy}>{pdfBusy ? "Creating PDF…" : "Download PDF"}</button>
+            <button type="button" className="small-btn small-btn--dark" onClick={downloadPdf} disabled={pdfBusy || ed}>{pdfBusy ? "Creating PDF…" : "Download PDF"}</button>
             <button type="button" className="small-btn" onClick={copyText}>{copied ? "Copied ✓" : `Copy for email (${lang === "es" ? "Spanish" : "English"})`}</button>
             {showText && <textarea readOnly className="input" aria-label="Quote text" style={{ minHeight: 180, fontSize: 13 }} value={quoteText(q, c, lang)} onFocus={(e) => e.target.select()} />}
             <div className="inline" style={{ gap: 8 }}>

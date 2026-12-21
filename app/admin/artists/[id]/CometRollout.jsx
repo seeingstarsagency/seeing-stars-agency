@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { COMET_VERSIONS, ROLLOUT_TX, computeRollout, rolloutText, rolloutWhen, shootLabel } from "../../../../lib/comet-pricing";
+import { COMET_VERSIONS, ROLLOUT_TX, computeRollout, rolloutText, rolloutWhen, rolloutLines } from "../../../../lib/comet-pricing";
+import useQuoteText from "./useQuoteText";
 import { saveCometRollout, cometRolloutToPayments } from "../../comet-actions";
 import { showToast, toastAfterReload } from "../../Toaster";
 import { Star } from "../../../components";
@@ -33,6 +34,10 @@ export default function CometRollout({ artistId, artistName = "", quote, initial
   const set = (k, v) => { setR((p) => ({ ...p, [k]: v })); setDirty(true); };
   const numVal = (v) => (v === "" ? "" : Math.max(0, Number(v)));
   const toast = (text, bad) => showToast(text, bad ? "bad" : "ok");
+  const qt = useQuoteText(r.text, (t) => set("text", t));
+  const R = rolloutLines(r, x, L);
+  const ed = qt.editing;
+  const view = (l, style) => (l.text.trim() ? <span style={{ whiteSpace: "pre-line", ...style }}>{l.text}</span> : null);
 
   async function save() {
     setBusy(true);
@@ -176,23 +181,23 @@ export default function CometRollout({ artistId, artistName = "", quote, initial
             <strong className="disp" style={{ fontSize: 22, lineHeight: 1.15 }}>Artist Quote - {artistName}</strong>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 600 }}>
               <Star size={22} fill={COMET_COLOR} stroke="#1E1B2E" strokeWidth={4} />
-              {T.head}{r.name ? ` · ${r.name}` : ""}
+              {ed ? qt.field("head", R.head.auto, { label: "Quote subtitle", style: { minHeight: 34, fontWeight: 600 } }) : view(R.head)}
             </span>
-            <span style={{ fontSize: 14 }}>{T.about.replace("{p}", x.posts).replace("{m}", x.months)}</span>
+            {ed ? qt.field("about", R.about.auto, { label: "Quote summary", style: { fontSize: 14 } }) : view(R.about, { fontSize: 14 })}
           </div>
-          {x.stages.map((s) => (
+          {R.stages.map((s) => (
             <div key={s.n} style={rowLine}>
-              <span style={{ flex: "1 1 auto", minWidth: 0 }}>
-                <strong>{T.release.replace("{n}", s.n)}</strong> · {T.starts} {rolloutWhen(r.start, s.week, L)}
-                <span style={{ display: "block", fontSize: 14 }}>{s.name} · {T.posts.replace("{p}", s.posts)}{s.shoots ? ` · ${shootLabel(T, s.shoots)}` : ""}</span>
-                {s.off > 0 && <span style={{ display: "block", fontSize: 13, color: "#C2457E" }}>{T.off.replace("{v}", money(s.off))}</span>}
+              <span style={{ flex: "1 1 auto", minWidth: 0, display: "flex", flexDirection: "column", gap: ed ? 6 : 0 }}>
+                {ed ? qt.field(s.title.key, s.title.auto, { label: `Release ${s.n} title`, style: { minHeight: 34, fontWeight: 700 } }) : view(s.title, { fontWeight: 700 })}
+                {ed ? qt.field(s.detail.key, s.detail.auto, { label: `Release ${s.n} details`, style: { minHeight: 34, fontSize: 14 } }) : view(s.detail, { display: "block", fontSize: 14 })}
+                {s.off > 0 && <span style={{ display: "block", fontSize: 13, color: "#C2457E" }}>{s.offText}</span>}
               </span>
               <span style={{ fontWeight: 600 }}>{money(s.amount)}</span>
             </div>
           ))}
-          {x.orbitMonths > 0 && (
+          {R.orbit && (ed || R.orbit.text.trim()) && (
             <div style={rowLine}>
-              <span style={{ flex: "1 1 auto", display: "inline-flex", gap: 6, alignItems: "baseline" }}><Star size={14} fill={ORBIT_COLOR} stroke="#1E1B2E" strokeWidth={4} />{T.orbit.replace("{n}", x.orbitMonths)}</span>
+              <span style={{ flex: "1 1 auto", display: "inline-flex", gap: 6, alignItems: "baseline", minWidth: 0 }}><Star size={14} fill={ORBIT_COLOR} stroke="#1E1B2E" strokeWidth={4} />{ed ? qt.field("orbit", R.orbit.auto, { label: "Orbit line" }) : view(R.orbit)}</span>
               <span style={{ fontWeight: 600 }}>{money(x.orbit)}</span>
             </div>
           )}
@@ -201,14 +206,15 @@ export default function CometRollout({ artistId, artistName = "", quote, initial
             <span className="disp" style={{ fontSize: 40, fontWeight: 900, fontVariantNumeric: "tabular-nums" }}>{money(x.total)}</span>
           </div>
           <div className="stack" style={{ gap: 4, fontSize: 14 }}>
-            <div style={{ display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span>{T.pay}</span></div>
-            <div style={{ display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span>{x.shoots ? T.youFilm : T.you}</span></div>
-            <div style={{ display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span>{T.portal}</span></div>
+            {R.notes.map((n) => ed
+              ? <div key={n.key}>{qt.field(n.key, n.auto, { label: n.key === "extra" ? "Extra line" : `Note: ${n.auto}`, placeholder: n.key === "extra" ? "Add a line of your own (optional)" : undefined, style: { fontSize: 14 } })}</div>
+              : n.text.trim() && <div key={n.key} style={{ display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span style={{ whiteSpace: "pre-line" }}>{n.text}</span></div>)}
           </div>
         </aside>
         <div className="stack" style={{ gap: 8, padding: "4px 2px" }}>
+          {qt.controls}
           <button type="button" className="small-btn small-btn--dark" onClick={save} disabled={busy || !dirty}>{dirty ? "Save rollout" : "Saved"}</button>
-          <button type="button" className="small-btn small-btn--dark" onClick={downloadPdf} disabled={pdfBusy}>{pdfBusy ? "Creating PDF…" : "Download PDF"}</button>
+          <button type="button" className="small-btn small-btn--dark" onClick={downloadPdf} disabled={pdfBusy || ed}>{pdfBusy ? "Creating PDF…" : "Download PDF"}</button>
           <button type="button" className="small-btn" onClick={copyText}>{copied ? "Copied ✓" : `Copy for email (${L === "es" ? "Spanish" : "English"})`}</button>
           <button type="button" className="small-btn" onClick={toPayments} disabled={busy || dirty || x.total <= 0}>Add to payments, one per stage</button>
           {dirty && <div className="muted" style={{ fontSize: 13 }}>Save the rollout before adding it to payments.</div>}
