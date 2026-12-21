@@ -205,9 +205,9 @@ export default function CometPriceCalculator({ artistId, artistName = "", initia
           </div>
           <div className="stack" style={{ gap: 4, fontSize: 14 }}>
             <div style={{ display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span>{whoDoes(TX, cometFilms(q), cometEdits(q))}</span></div>
+            {!cometEdits(q) && <div style={{ display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span>{TX.editAddon}</span></div>}
             <div style={{ display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span>{TX.portal}</span></div>
           </div>
-          <div className="muted" style={{ fontSize: 13 }}>{TX.promise}</div>
         </aside>
 
         <div className="stack" style={{ gap: 8, padding: "4px 2px" }}>
