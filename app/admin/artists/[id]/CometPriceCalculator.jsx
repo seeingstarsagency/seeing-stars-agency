@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { COMET_ITEMS, COMET_STEPS, COMET_VERSIONS, COMET_TX, computeCometQuote, cometGroups, cometQuoteText, applyCometVersion, lineOf, whoDoes, stepTotal, cometFilms, cometEdits } from "../../../../lib/comet-pricing";
+import { COMET_ITEMS, COMET_STEPS, COMET_VERSIONS, COMET_TX, computeCometQuote, cometGroups, cometQuoteText, applyCometVersion, lineOf, stepTotal, cometQuoteLines, cometNotes, cometSubtitle, hasOwnText } from "../../../../lib/comet-pricing";
 import { saveCometQuote, cometQuoteToPayments } from "../../comet-actions";
 import { showToast, toastAfterReload } from "../../Toaster";
 import { Star } from "../../../components";
@@ -32,7 +32,16 @@ export default function CometPriceCalculator({ artistId, artistName = "", initia
   const c = useMemo(() => computeCometQuote(q), [q]);
   const L = lang === "es" ? "es" : "en";
   const TX = COMET_TX[L];
-  const groups = cometGroups(q, L);
+  const lines = cometQuoteLines(q, L);
+  const notes = cometNotes(q, L);
+  const [editText, setEditText] = useState(false);
+  const setText = (key, v) => update((n) => { n.text = { ...(n.text || {}), [key]: v }; });
+  const resetText = (key) => update((n) => { const t = { ...(n.text || {}) }; if (key) delete t[key]; else for (const k of Object.keys(t)) delete t[k]; n.text = t; });
+  const ownCount = Object.keys(q.text || {}).length;
+  const editBox = { width: "100%", minHeight: 44, padding: "6px 8px", border: "1.5px solid #1E1B2E", borderRadius: 8, font: "15px/1.35 var(--body)", background: "#fff", resize: "vertical" };
+  const resetBtn = (key) => hasOwnText(q, key) && (
+    <button type="button" onClick={() => resetText(key)} style={{ border: 0, background: "none", padding: 0, fontSize: 12, textDecoration: "underline", cursor: "pointer", color: "inherit" }}>Back to automatic</button>
+  );
 
   const update = (fn) => { setQ((prev) => { const next = structuredClone(prev); fn(next); return next; }); setDirty(true); setMsg(null); };
   const numVal = (v) => (v === "" ? "" : Math.max(0, Number(v)));
@@ -186,16 +195,26 @@ export default function CometPriceCalculator({ artistId, artistName = "", initia
             <strong className="disp" style={{ fontSize: 22, lineHeight: 1.15 }}>Artist Quote - {artistName}</strong>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 600 }}>
               <Star size={22} fill={COMET_COLOR} stroke="#1E1B2E" strokeWidth={4} />
-              Comet · Content &amp; campaign
+              {editText ? <input aria-label="Quote subtitle" value={cometSubtitle(q)} onChange={(e) => setText("sub", e.target.value)} style={{ ...editBox, minHeight: 34, fontWeight: 600 }} /> : cometSubtitle(q)}
             </span>
+            {editText && resetBtn("sub")}
             {rel && <span style={{ fontSize: 14 }}>{TX.release}: {rel}</span>}
           </div>
-          {groups.length ? groups.map((g, gi) => (
+          {lines.length ? (editText ? lines.map((g, gi) => (
+            <div key={g.key} style={{ display: "flex", flexDirection: "column", gap: 4, paddingBottom: 8, borderBottom: "1px solid rgba(30,27,46,.15)" }}>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 12, fontSize: 14 }}>
+                <strong style={{ flex: "1 1 auto" }}>{gi + 1}.</strong>
+                <span style={{ fontWeight: 600 }}>{money(g.amount)}</span>
+              </div>
+              <textarea aria-label={`Quote line ${gi + 1}`} value={g.label} onChange={(e) => setText(g.key, e.target.value)} style={editBox} />
+              {resetBtn(g.key)}
+            </div>
+          )) : lines.filter((g) => g.label.trim()).map((g, gi) => (
             <div key={g.key} style={{ display: "flex", alignItems: "baseline", gap: 12, fontSize: 15, lineHeight: 1.35, paddingBottom: 8, borderBottom: "1px solid rgba(30,27,46,.15)", fontVariantNumeric: "tabular-nums" }}>
-              <span style={{ flex: "1 1 auto", minWidth: 0 }}><strong>{gi + 1}.</strong> {g.label}</span>
+              <span style={{ flex: "1 1 auto", minWidth: 0, whiteSpace: "pre-line" }}><strong>{gi + 1}.</strong> {g.label}</span>
               <span style={{ flex: "0 0 auto", fontWeight: 600 }}>{money(g.amount)}</span>
             </div>
-          )) : <div className="muted" style={{ fontSize: 14 }}>{TX.none}</div>}
+          ))) : <div className="muted" style={{ fontSize: 14 }}>{TX.none}</div>}
           {c.discount > 0 && <div style={{ display: "flex", justifyContent: "space-between", fontSize: 15 }}><span>{TX.disc}</span><span>−{money(c.discount)}</span></div>}
           {c.rush > 0 && <div style={{ display: "flex", justifyContent: "space-between", fontSize: 15 }}><span>{TX.rush}</span><span>{money(c.rush)}</span></div>}
           {c.minApplied && <div style={{ display: "flex", justifyContent: "space-between", fontSize: 15 }}><span>{TX.min}</span><span>{money(c.min - c.sub)}</span></div>}
@@ -204,16 +223,24 @@ export default function CometPriceCalculator({ artistId, artistName = "", initia
             <span className="disp" style={{ fontSize: 40, fontWeight: 900, fontVariantNumeric: "tabular-nums" }}>{money(c.total)}</span>
           </div>
           <div className="stack" style={{ gap: 4, fontSize: 14 }}>
-            <div style={{ display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span>{whoDoes(TX, cometFilms(q), cometEdits(q))}</span></div>
-            {!cometEdits(q) && <div style={{ display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span>{TX.editAddon}</span></div>}
-            <div style={{ display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span>{TX.portal}</span></div>
+            {editText ? notes.map((x) => (
+              <div key={x.key} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                <textarea aria-label={x.key === "extra" ? "Extra line" : `Note: ${x.auto}`} placeholder={x.key === "extra" ? "Add a line of your own (optional)" : "Leave empty to hide this line"} value={x.text} onChange={(e) => setText(x.key, e.target.value)} style={{ ...editBox, minHeight: 38, fontSize: 14 }} />
+                {resetBtn(x.key)}
+              </div>
+            )) : notes.filter((x) => x.text.trim()).map((x) => (
+              <div key={x.key} style={{ display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span style={{ whiteSpace: "pre-line" }}>{x.text}</span></div>
+            ))}
           </div>
         </aside>
 
         <div className="stack" style={{ gap: 8, padding: "4px 2px" }}>
           <div className="muted" style={{ fontSize: 13 }}>For this release: {Object.entries(COMET_VERSIONS).map(([k, V]) => `${V.name} ${money(c.ref[k])}`).join(" · ")}</div>
+          <button type="button" className="small-btn" onClick={() => setEditText((v) => !v)}>{editText ? "Done editing the text" : "Edit the quote text"}</button>
+          {editText && <div className="muted" style={{ fontSize: 13 }}>Type over any line in the box. Empty a line to hide it. Prices still come from the steps.</div>}
+          {!editText && ownCount > 0 && <div className="muted" style={{ fontSize: 13 }}>{ownCount} line{ownCount === 1 ? "" : "s"} with your own text · <button type="button" onClick={() => resetText()} style={{ border: 0, background: "none", padding: 0, textDecoration: "underline", cursor: "pointer", color: "inherit", font: "inherit" }}>back to automatic</button></div>}
           <button type="button" className="small-btn small-btn--dark" onClick={save} disabled={busy || !dirty}>{dirty ? "Save Comet quote" : "Saved"}</button>
-          <button type="button" className="small-btn small-btn--dark" onClick={downloadPdf} disabled={pdfBusy}>{pdfBusy ? "Creating PDF…" : "Download PDF"}</button>
+          <button type="button" className="small-btn small-btn--dark" onClick={downloadPdf} disabled={pdfBusy || editText}>{pdfBusy ? "Creating PDF…" : "Download PDF"}</button>
           <button type="button" className="small-btn" onClick={copyText}>{copied ? "Copied ✓" : `Copy for email (${L === "es" ? "Spanish" : "English"})`}</button>
           {showText && <textarea readOnly className="input" aria-label="Quote text" style={{ minHeight: 160, fontSize: 13 }} value={cometQuoteText(q, c, lang)} onFocus={(e) => e.target.select()} />}
           <div className="inline" style={{ gap: 8 }}>

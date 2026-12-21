@@ -1,5 +1,5 @@
 import { Star } from "../../components";
-import { QT, money, areaLabel } from "../../../lib/quote-send";
+import { QT, money, groupLabels, snapNotes, snapSub } from "../../../lib/quote-send";
 
 // The quote as sent, same look as the admin quote box.
 export default function QuoteCard({ snap, artistName }) {
@@ -11,7 +11,7 @@ export default function QuoteCard({ snap, artistName }) {
         <strong className="disp" style={{ fontSize: 22, lineHeight: 1.15 }}>Artist Quote - {artistName}</strong>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 600 }}>
           <Star size={22} fill="#9CCBE0" stroke="#1E1B2E" strokeWidth={4} />
-          Launchpad
+          {snapSub(snap)}
         </span>
       </div>
       {snap.groups.map((g, j) => (
@@ -20,9 +20,10 @@ export default function QuoteCard({ snap, artistName }) {
             <span style={{ flex: "1 1 auto", minWidth: 0, overflowWrap: "anywhere" }}>{g.title}</span>
             <span style={{ flex: "0 0 auto", whiteSpace: "nowrap" }}>{money(g.amount)}</span>
           </div>
-          {g.areas.length ? g.areas.map((k) => (
-            <div key={k} style={{ fontSize: 14, lineHeight: 1.4, paddingLeft: 18, position: "relative" }}><span style={{ position: "absolute", left: 0 }}>✓</span>{areaLabel(k, L)}</div>
-          )) : <div className="muted" style={{ fontSize: 14 }}>{t.nothing}</div>}
+          {groupLabels(g, L).map((v, i) => (
+            <div key={i} style={{ fontSize: 14, lineHeight: 1.4, paddingLeft: 18, position: "relative", whiteSpace: "pre-line" }}><span style={{ position: "absolute", left: 0 }}>✓</span>{v}</div>
+          ))}
+          {!g.areas.length && <div className="muted" style={{ fontSize: 14 }}>{t.nothing}</div>}
           {g.discountPct > 0 && <div style={{ fontSize: 13, color: "#C2457E" }}>{t.disc(g.discountPct)}</div>}
         </div>
       ))}
@@ -35,8 +36,9 @@ export default function QuoteCard({ snap, artistName }) {
         <span>{t.total}</span>
         <span className="disp" style={{ fontSize: 40, fontWeight: 900, fontVariantNumeric: "tabular-nums" }}>{money(snap.total)}</span>
       </div>
-      <div style={{ fontSize: 14, display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span>{t.dash}</span></div>
-      <div className="muted" style={{ fontSize: 13 }}>{t.fees}</div>
+      {snapNotes(snap).map((n) => n.key === "fees"
+        ? <div key={n.key} className="muted" style={{ fontSize: 13, whiteSpace: "pre-line" }}>{n.text}</div>
+        : <div key={n.key} style={{ fontSize: 14, display: "flex", gap: 8 }}><span aria-hidden="true">✦</span><span style={{ whiteSpace: "pre-line" }}>{n.text}</span></div>)}
     </section>
   );
 }
