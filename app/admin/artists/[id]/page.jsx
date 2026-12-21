@@ -1,3 +1,4 @@
+import { isSecondHalf, upcomingReminders } from "../../../../lib/payment-reminders";
 import PendingSubmit from "../../PendingSubmit";
 import ConfirmSubmit from "../../ConfirmSubmit";
 import { notFound } from "next/navigation";
@@ -26,7 +27,7 @@ import { spotifyConfigured } from "../../../../lib/env";
 import {
   updateArtist, updateSteps, addNextStep, toggleNextStep, addNote, addMilestone,
   toggleMilestone, deleteItem, resendInvite, addSong, importAppleSongs, importSpotifySongs, toggleProjectSong,
-  addPayment, togglePayment, setPaymentDate, addProjectSong, updateSong,
+  addPayment, togglePayment, setPaymentDate, setPaymentDue, addProjectSong, updateSong,
 } from "../../actions";
 
 function Del({ artistId, table, id }) {
@@ -58,6 +59,14 @@ const ROAD_LABELS = {
   weekAfter: (d) => (d === 7 ? "1 week after" : `${d} days after`),
   editedBy: (by) => (by === "artist" ? "Edited by the artist" : "Edited by you"),
 };
+
+// What the admin reads under an unpaid second 50%: when the artist gets the reminder emails.
+function reminderNote(p, artist, today) {
+  if (!p.due_on) return "✉ Set a due date and the artist gets email reminders: a week before, the day before and that day.";
+  if (!artist.email) return "✉ No reminders: this artist has no email yet.";
+  const days = upcomingReminders(p.due_on, today);
+  return days.length ? `✉ Email reminders go out on ${days.join(", ")}` : "✉ No more reminders for this date.";
+}
 
 export default async function ArtistAdmin({ params, searchParams }) {
   const { supabase } = await requireAdminPage();
@@ -217,6 +226,7 @@ export default async function ArtistAdmin({ params, searchParams }) {
           {!view && <a href={`/report?artist=${artist.id}`} className="small-btn small-btn--dark" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Final report</a>}
         </div>
       </div>
+      {sp?.error === "due" && <div className="alert" role="alert">The due date wasn&apos;t saved. Please try again.</div>}
       {sp?.ok && OK_MSG[sp.ok] && <div className="alert alert--ok" role="status">{OK_MSG[sp.ok]}</div>}
 
       {!view && (
@@ -452,6 +462,7 @@ export default async function ArtistAdmin({ params, searchParams }) {
                   <span style={{ flex: "1 1 220px", minWidth: 0 }}>
                     <strong>{money(p.amount)}</strong> · {p.description}
                     <span className="muted" style={{ display: "block", fontSize: 13 }}>{p.due_on ? `Due ${p.due_on}` : "No due date"}{isPaid && p.paid_on ? ` · paid on ${p.paid_on}` : ""}</span>
+                    {!isPaid && isSecondHalf(p) && <span style={{ display: "block", fontSize: 13 }}>{reminderNote(p, artist, todayIso)}</span>}
                   </span>
                   {isPaid ? (
                     <>
@@ -471,6 +482,15 @@ export default async function ArtistAdmin({ params, searchParams }) {
                       </form>
                     </>
                   ) : (
+                    <>
+                    <form action={setPaymentDue} className="inline" style={{ gap: 8 }}>
+                      {hidden}
+                      <input type="hidden" name="id" value={p.id} />
+                      <label className="paydate">Due on
+                        <input name="due_on" type="date" className="input" defaultValue={p.due_on || ""} />
+                      </label>
+                      <PendingSubmit className="small-btn" pendingText="Saving…">Save due date</PendingSubmit>
+                    </form>
                     <form action={togglePayment} className="inline" style={{ gap: 8 }}>
                       {hidden}
                       <input type="hidden" name="id" value={p.id} />
@@ -480,6 +500,7 @@ export default async function ArtistAdmin({ params, searchParams }) {
                       </label>
                       <PendingSubmit className="btn btn--dark btn--sm" pendingText="Saving…">Mark as paid</PendingSubmit>
                     </form>
+                    </>
                   )}
                   <Del artistId={artist.id} table="payments" id={p.id} />
                 </li>
