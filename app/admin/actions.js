@@ -294,6 +294,16 @@ export async function setPaymentDate(formData) {
   redirect(`/admin/artists/${id}?view=payments&ok=saved`);
 }
 
+// Set or change when a payment is due. For the second 50%, this is what schedules the reminder emails.
+export async function setPaymentDue(formData) {
+  const supabase = await requireAdmin();
+  const id = str(formData, "artist_id", 60);
+  const due = str(formData, "due_on", 10);
+  const { error } = await supabase.from("payments").update({ due_on: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null }).eq("id", str(formData, "id", 60)).eq("artist_id", id).eq("status", "pending");
+  revalidatePath("/dashboard");
+  redirect(`/admin/artists/${id}?view=payments&${error ? "error=due" : "ok=saved"}`);
+}
+
 // Delete a row from one of the artist's lists.
 export async function deleteItem(formData) {
   const supabase = await requireAdmin();
