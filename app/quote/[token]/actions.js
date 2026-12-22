@@ -5,6 +5,7 @@ import { loadQuoteByToken } from "../load";
 import { QT, halves, confirmEmail, acceptedAdminEmail } from "../../../lib/quote-send";
 import { sendEmail } from "../../../lib/mail";
 import { ADMIN_EMAIL, SITE_URL } from "../../../lib/env";
+import { saveSignedAgreement } from "../../../lib/signed-agreement";
 
 export async function acceptQuote(token, choice, name, agreed) {
   const r = await loadQuoteByToken(token);
@@ -39,6 +40,13 @@ export async function acceptQuote(token, choice, name, agreed) {
   const { data: a2 } = await admin.from("artists").select("packages").eq("id", r.artist.id).maybeSingle();
   const pk = a2?.packages || [];
   if (!pk.includes("Launchpad")) await admin.from("artists").update({ packages: [...pk, "Launchpad"] }).eq("id", r.artist.id);
+
+  // A copy of the agreement with the date signed goes to the artist's shared files.
+  try {
+    await saveSignedAgreement({ admin, artistId: r.artist.id, artistName: r.artist.name, agreementPath: r.quote.sent_agreement, signer, acceptedAt: now, lang: r.lang });
+  } catch (e) {
+    console.error("signed agreement:", e);
+  }
 
   const link = `${SITE_URL()}/quote/${token}`;
   const adminLink = `${SITE_URL()}/admin/artists/${r.artist.id}?view=pricing`;
