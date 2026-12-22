@@ -490,8 +490,8 @@ export async function quoteToPayments(artistId, total, halves, lang = "en") {
 
 // Send the saved quote to the artist: a branded email with the Service Agreement attached
 // and a private link (no login) where they accept it. Sending again replaces the old link.
-// test: send it only to the agency inbox, with a preview link (nothing is saved, the artist gets nothing).
-export async function sendQuote(artistId, test = false) {
+// test: send it only to this address (or the agency inbox), with a preview link (nothing is saved, the artist gets nothing).
+export async function sendQuote(artistId, test = false, testTo = "") {
   await requireAdmin();
   const admin = supabaseAdmin();
   const id = String(artistId).slice(0, 60);
@@ -519,13 +519,15 @@ export async function sendQuote(artistId, test = false) {
   const snap = quoteSnapshot(q, lang);
   if (test) {
     const mail = quoteEmail({ snap, artistName: artist.name, link: `${siteUrl()}/quote/test-${id}` });
+    const to = String(testTo || "").trim().slice(0, 200) || ADMIN_EMAIL();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return { error: "That email address doesn't look right." };
     const res = await sendEmail({
-      to: ADMIN_EMAIL(),
+      to,
       ...mail,
       subject: `[TEST] ${mail.subject}`,
       attachments: [{ filename: agreementFilename(lang, own ? artist.name : ""), content: pdf }],
     });
-    return res.error ? { error: res.error } : { ok: true, test: true, to: ADMIN_EMAIL() };
+    return res.error ? { error: res.error } : { ok: true, test: true, to };
   }
 
   const token = randomBytes(24).toString("base64url");
