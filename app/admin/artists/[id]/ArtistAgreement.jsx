@@ -41,13 +41,13 @@ export default function ArtistAgreement({ artistId, artistName, current, saved, 
           {accepted
             ? <>Accepted with the quote. <a href={`/admin/artists/${artistId}/agreement`} target="_blank" rel="noopener noreferrer">Open the agreement they accepted</a></>
             : current
-              ? <>Their own agreement is attached to the quote email and linked on their quote page. <a href={`/admin/artists/${artistId}/agreement`} target="_blank" rel="noopener noreferrer">Open the PDF</a></>
+              ? <span className="alert alert--ok" style={{ display: "block", marginTop: 6 }}>✓ <strong>Agreement uploaded.</strong> It goes with the quote email and is linked on their quote page. <a href={`/admin/artists/${artistId}/agreement`} target="_blank" rel="noopener noreferrer">Open the PDF</a></span>
               : <span className="muted">None uploaded: the quote goes out with the general agreement from Settings.</span>}
         </div>
       </div>
       {!accepted && (saved ? (
         <div className="inline" style={{ gap: 10, alignItems: "center" }}>
-          <label htmlFor="artist-agreement" className="sr-only">Upload this artist&apos;s agreement (PDF)</label>
+          <label htmlFor="artist-agreement" style={{ fontSize: 14, fontWeight: 700 }}>{current ? "Replace it with another PDF:" : "Upload their agreement (PDF):"}</label>
           <input id="artist-agreement" type="file" accept="application/pdf" className="input" style={{ paddingTop: 10, maxWidth: 360 }} onChange={onChange} disabled={busy} />
           {current && <button type="button" className="small-btn" onClick={useGeneral} disabled={busy}>Use the general one instead</button>}
         </div>
