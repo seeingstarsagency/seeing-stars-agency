@@ -104,6 +104,17 @@ export default function PriceCalculator({ artistId, artistName = "", hasEmail = 
     setMsg({ text: `Quote sent to ${artistName} ✓ A copy went to your inbox.` });
   }
 
+  // Same email, only to the agency inbox, with a preview link that can't be accepted.
+  const [testing, setTesting] = useState(false);
+  async function sendTest() {
+    setTesting(true);
+    setMsg(null);
+    const res = await sendQuote(artistId, true);
+    setTesting(false);
+    if (res.error) return setMsg({ bad: true, text: res.error });
+    setMsg({ text: `Test sent to ${res.to} ✓ Check your inbox. ${artistName} didn't get anything.` });
+  }
+
   // Download the quote box as a PDF that looks exactly like it does here.
   const boxRef = useRef(null);
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -280,6 +291,11 @@ export default function PriceCalculator({ artistId, artistName = "", hasEmail = 
             ) : (
               <button type="button" className="small-btn small-btn--dark" style={{ background: "#F2C94C", color: "#1E1B2E" }} onClick={() => setConfirmSend(true)} disabled={busy || dirty || !hasEmail}>
                 {sentInfo?.sentAt ? "Send quote again" : "Send quote to artist"}
+              </button>
+            )}
+            {!accepted && !confirmSend && (
+              <button type="button" className="small-btn" onClick={sendTest} disabled={busy || dirty || testing}>
+                {testing ? "Sending test…" : "Send me a test first"}
               </button>
             )}
             {!accepted && !confirmSend && dirty && hasEmail && <div className="muted" style={{ fontSize: 13 }}>Save the quote first to send it.</div>}

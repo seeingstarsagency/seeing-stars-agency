@@ -490,16 +490,17 @@ export async function quoteToPayments(artistId, total, halves, lang = "en") {
 
 // Send the saved quote to the artist: a branded email with the Service Agreement attached
 // and a private link (no login) where they accept it. Sending again replaces the old link.
-export async function sendQuote(artistId) {
+// test: send it only to the agency inbox, with a preview link (nothing is saved, the artist gets nothing).
+export async function sendQuote(artistId, test = false) {
   await requireAdmin();
   const admin = supabaseAdmin();
   const id = String(artistId).slice(0, 60);
   const { data: artist } = await admin.from("artists").select("id, name, email, lang").eq("id", id).maybeSingle();
   if (!artist) return { error: "Artist not found." };
-  if (!artist.email) return { error: "Add the artist's email in Artist details first." };
+  if (!artist.email && !test) return { error: "Add the artist's email in Artist details first." };
   const { data: row } = await admin.from("artist_quotes").select("data, accepted_at, agreement_path").eq("artist_id", id).maybeSingle();
   if (!row) return { error: "Save the quote first." };
-  if (row.accepted_at) return { error: "This quote was already accepted." };
+  if (row.accepted_at && !test) return { error: "This quote was already accepted." };
 
   const lang = artist.lang === "es" ? "es" : "en";
   // This artist's own agreement if there is one; otherwise the general one from Settings.
@@ -516,6 +517,17 @@ export async function sendQuote(artistId) {
 
   const q = normalizeQuote(row.data, startingQuote([], []));
   const snap = quoteSnapshot(q, lang);
+  if (test) {
+    const mail = quoteEmail({ snap, artistName: artist.name, link: `${siteUrl()}/quote/test-${id}` });
+    const res = await sendEmail({
+      to: ADMIN_EMAIL(),
+      ...mail,
+      subject: `[TEST] ${mail.subject}`,
+      attachments: [{ filename: agreementFilename(lang, own ? artist.name : ""), content: pdf }],
+    });
+    return res.error ? { error: res.error } : { ok: true, test: true, to: ADMIN_EMAIL() };
+  }
+
   const token = randomBytes(24).toString("base64url");
   const link = `${siteUrl()}/quote/${token}`;
   const mail = quoteEmail({ snap, artistName: artist.name, link });
