@@ -26,7 +26,7 @@ import { spotifyConfigured } from "../../../../lib/env";
 import {
   updateArtist, updateSteps, addNextStep, toggleNextStep, addNote, addMilestone,
   toggleMilestone, deleteItem, resendInvite, addSong, importAppleSongs, importSpotifySongs, toggleProjectSong,
-  addPayment, togglePayment, setPaymentDate, addProjectSong, updateSong,
+  addPayment, togglePayment, setPaymentDate, addProjectSong, updateSong, startNewQuote,
 } from "../../actions";
 
 function Del({ artistId, table, id }) {
@@ -74,7 +74,7 @@ export default async function ArtistAdmin({ params, searchParams }) {
   const owed = payments.filter((p) => p.status !== "paid").reduce((a, p) => a + Number(p.amount), 0);
   const hidden = <input type="hidden" name="artist_id" value={artist.id} />;
   // Launchpad price calculator: the saved quote, or a first version built from the checklist.
-  const { data: savedQuote } = await supabase.from("artist_quotes").select("data, updated_at, token, sent_at, expires_at, accepted_at, accepted_name, accepted_choice, agreement_path").eq("artist_id", id).maybeSingle();
+  const { data: savedQuote } = await supabase.from("artist_quotes").select("data, updated_at, token, sent_at, expires_at, accepted_at, accepted_name, accepted_choice, agreement_path, history").eq("artist_id", id).maybeSingle();
   const { projects, current: song, songRows, artistRows, allRows } = songScope(artist, songs, rows, sp?.song);
   const statusSelect = (r) => (
     <select name={`status_${r.id}`} defaultValue={r.status} className="select-sm" aria-label="Status">
@@ -437,6 +437,35 @@ export default async function ArtistAdmin({ params, searchParams }) {
             accepted={!!savedQuote?.accepted_at}
             sb={browserConfig()}
           />
+        </section>
+      )}
+      {view === "pricing" && savedQuote?.accepted_at && (
+        <section className="panel panel--yellow">
+          <h2 className="h2">Doing a new Launchpad with {artist.name}?</h2>
+          <p style={{ margin: "0 0 12px", fontSize: 15 }}>
+            Start a new quote to replace this one. The accepted quote moves to &ldquo;Past quotes&rdquo; below, and its payments stay as they are.
+            The new quote starts from their current songs and checklist, with the same prices. Then save it and send it like the first one.
+          </p>
+          <form action={startNewQuote}>
+            {hidden}
+            <ConfirmSubmit className="btn btn--dark btn--sm" message={`Start a new Launchpad quote for ${artist.name}? The accepted one moves to Past quotes.`}>Start a new quote</ConfirmSubmit>
+          </form>
+        </section>
+      )}
+      {view === "pricing" && (savedQuote?.history || []).length > 0 && (
+        <section className="panel">
+          <h2 className="h2">Past quotes</h2>
+          <ul className="paylist">
+            {savedQuote.history.map((h, i) => (
+              <li key={h.sent_at || i} className="payrow">
+                <span style={{ flex: "1 1 260px", fontSize: 15 }}>
+                  <strong>{money(h.sent_total)}</strong> · sent {fmtDate(h.sent_at, "en")}
+                  {h.accepted_at ? ` · accepted by ${h.accepted_name} on ${fmtDate(h.accepted_at, "en")} · ${h.accepted_choice === "two" ? "2 installments" : "paid in full"}` : " · not accepted"}
+                </span>
+                {h.sent_agreement && <a href={`${base}/agreement?past=${i}`} target="_blank" rel="noopener noreferrer" className="small-btn" style={{ textDecoration: "none" }}>Agreement</a>}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

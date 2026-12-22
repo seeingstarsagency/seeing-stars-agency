@@ -7,9 +7,13 @@ export async function GET(request, { params }) {
   if (profile?.role !== "admin") return NextResponse.redirect(new URL("/login", request.url));
   const { id } = await params;
   const admin = supabaseAdmin();
-  const { data } = await admin.from("artist_quotes").select("agreement_path, sent_agreement, accepted_at").eq("artist_id", id).maybeSingle();
+  const { data } = await admin.from("artist_quotes").select("agreement_path, sent_agreement, accepted_at, history").eq("artist_id", id).maybeSingle();
   // After acceptance, show the file they accepted.
-  const path = (data?.accepted_at && data?.sent_agreement) || data?.agreement_path;
+  // ?past=N: the agreement of a past quote (newest first).
+  const past = new URL(request.url).searchParams.get("past");
+  const path = past !== null
+    ? (data?.history || [])[Number(past)]?.sent_agreement
+    : (data?.accepted_at && data?.sent_agreement) || data?.agreement_path;
   if (!path) return new NextResponse("No agreement for this artist", { status: 404 });
   const { data: signed } = await admin.storage.from("artist-files").createSignedUrl(path, 120);
   if (!signed?.signedUrl) return new NextResponse("Not available", { status: 500 });
