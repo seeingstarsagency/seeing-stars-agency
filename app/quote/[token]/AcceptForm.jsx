@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { acceptQuote } from "./actions";
 
-export default function AcceptForm({ token, t, amounts }) {
+export default function AcceptForm({ token, t, amounts, preview = false }) {
   const [choice, setChoice] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [name, setName] = useState("");
@@ -12,6 +12,7 @@ export default function AcceptForm({ token, t, amounts }) {
 
   async function onSubmit(e) {
     e.preventDefault();
+    if (preview) return setErr("Test preview: accepting is turned off. The artist's real link works normally.");
     if (!choice || !agreed || name.trim().length < 3) return setErr(t.need);
     setBusy(true);
     setErr(null);

@@ -79,6 +79,9 @@ export default async function QuotePage({ params }) {
     <div className="app app--lined">
       <Head />
       <main className="container" style={{ gap: 24 }}>
+        {r.state === "preview" && (
+          <div className="alert" role="status"><strong>Test preview.</strong> Only you can open this link. It shows the quote as it&apos;s saved right now, and accepting is turned off.</div>
+        )}
         <div>
           <div className="kicker">{t.kicker}</div>
           <h1 className="h1">{t.pageTitle(first(artist.name))}</h1>
@@ -95,7 +98,7 @@ export default async function QuotePage({ params }) {
                 <span style={{ minWidth: 0 }}><strong style={{ display: "block" }}>{t.agreementFile}</strong><span style={{ fontSize: 14, textDecoration: "underline" }}>{t.open}</span></span>
               </a>
             </section>
-            <AcceptForm token={token} t={{ ...pickTexts(t), twoSub: t.twoSub(money(a), money(b)), fullSub: t.fullSub(money(snap.total)) }} />
+            <AcceptForm token={token} preview={r.state === "preview"} t={{ ...pickTexts(t), twoSub: t.twoSub(money(a), money(b)), fullSub: t.fullSub(money(snap.total)) }} />
           </div>
         </div>
       </main>
