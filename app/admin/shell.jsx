@@ -44,6 +44,7 @@ export const OK_MSG = {
   invited: "Done: we emailed the artist a link to create their password.",
   invite_failed: "The artist was created, but the invitation failed (does that email already have an account?). You can resend it below.",
   saved: "Changes saved.",
+  new_quote: "New quote started. The accepted one is under Past quotes. Edit this one, save it and send it.",
   cq_started: "Questionnaire created. Edit the questions below, then send it.",
   cq_sent: "Sent. It's on their dashboard, and we emailed them the link.",
   cq_sent_noemail: "Sent. It's on their dashboard, but the email didn't go out, so let them know.",

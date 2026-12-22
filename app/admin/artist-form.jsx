@@ -1,4 +1,4 @@
-import { PACKAGES } from "../../lib/steps";
+import { PACKAGE_OPTIONS } from "../../lib/steps";
 
 // Fields shared by "create artist" (from a questionnaire or by hand).
 export function NewArtistFields({ defaults = {} }) {
@@ -23,7 +23,7 @@ export function NewArtistFields({ defaults = {} }) {
         <fieldset>
           <legend>Packages purchased</legend>
           <div className="opts">
-            {PACKAGES.map((p) => (
+            {PACKAGE_OPTIONS.map((p) => (
               <label key={p} className="opt"><input type="checkbox" name="packages" value={p} defaultChecked={wanted.includes(p)} /> {p}</label>
             ))}
           </div>

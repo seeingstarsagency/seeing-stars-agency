@@ -375,3 +375,8 @@ revoke all on public.road_items from anon;
 -- The Comet questionnaire the agency wrote for this artist (from the Mini or Full template, edited per artist),
 -- with the artist's answers: { kind, lang, sections, sent_at, answers, answered_at }. See lib/comet-questions.js.
 alter table public.artists add column if not exists comet_form jsonb;
+
+-- ============ PAST LAUNCHPAD QUOTES (December 2026) ============
+-- "Start a new quote" after one was accepted: the accepted quote (what was sent, who accepted, when,
+-- which agreement) is kept here, newest first, and the main quote starts over.
+alter table public.artist_quotes add column if not exists history jsonb not null default '[]'::jsonb;

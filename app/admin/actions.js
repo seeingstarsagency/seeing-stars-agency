@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getViewer, supabaseAdmin } from "../../lib/supabase";
-import { PACKAGES } from "../../lib/steps";
+import { PACKAGE_OPTIONS } from "../../lib/steps";
 import { ensureSteps, makeProjectSong } from "../../lib/steps-db";
 import { SITE_URL, spotifyConfigured } from "../../lib/env";
 import { SECTIONS, readAnswers, cleanUrl } from "../../lib/questions";
@@ -54,7 +54,7 @@ export async function createArtist(formData) {
     answers = data?.answers || {};
   }
 
-  const packages = formData.getAll("packages").map(String).filter((p) => PACKAGES.includes(p));
+  const packages = formData.getAll("packages").map(String).filter((p) => PACKAGE_OPTIONS.includes(p));
   const lang = formData.get("lang") === "es" ? "es" : "en";
   const { data: artist, error } = await supabase
     .from("artists")
@@ -118,7 +118,7 @@ export async function updateArtist(formData) {
       name: str(formData, "name"),
       email: str(formData, "email").toLowerCase() || null,
       lang: formData.get("lang") === "es" ? "es" : "en",
-      packages: formData.getAll("packages").map(String).filter((p) => PACKAGES.includes(p)),
+      packages: formData.getAll("packages").map(String).filter((p) => PACKAGE_OPTIONS.includes(p)),
       monthly_member: formData.get("monthly_member") === "on",
       single_title: str(formData, "single_title") || null,
       release_date: str(formData, "release_date", 10) || null,
@@ -543,6 +543,42 @@ export async function sendQuote(artistId) {
     .eq("artist_id", id);
   revalidatePath(`/admin/artists/${id}`);
   return error ? { error: "The email was sent, but saving the link failed: " + error.message } : { ok: true, sentAt: now.toISOString() };
+}
+
+// After a quote was accepted: keep it in the history and start a new one (for a new Launchpad).
+// The old payments stay; the new quote starts from the current checklist with the same prices.
+export async function startNewQuote(formData) {
+  await requireAdmin();
+  const admin = supabaseAdmin();
+  const id = String(formData.get("artist_id") || "").slice(0, 60);
+  const { data: row } = await admin.from("artist_quotes").select("*").eq("artist_id", id).maybeSingle();
+  if (!row) redirect(`/admin/artists/${id}?view=pricing`);
+  const past = row.sent_at ? {
+    sent_at: row.sent_at, sent_lang: row.sent_lang, sent_data: row.sent_data, sent_total: row.sent_total,
+    sent_agreement: row.sent_agreement, accepted_at: row.accepted_at, accepted_name: row.accepted_name,
+    accepted_choice: row.accepted_choice, archived_at: new Date().toISOString(),
+  } : null;
+
+  const [{ data: songs }, { data: rows }] = await Promise.all([
+    admin.from("songs").select("id, title, release_date").eq("artist_id", id).eq("is_project", true),
+    admin.from("artist_steps").select("song_id, step_key, status").eq("artist_id", id),
+  ]);
+  const todayIso = today();
+  const upcoming = (songs || []).filter((x) => !x.release_date || x.release_date >= todayIso);
+  const fresh = startingQuote(upcoming, rows || []);
+  const old = row.data || {};
+  const data = { ...fresh, prices: { ...fresh.prices, ...(old.prices || {}) }, rules: { ...fresh.rules, ...(old.rules || {}) } };
+
+  const { error } = await admin.from("artist_quotes").update({
+    data,
+    total: 0,
+    updated_at: new Date().toISOString(),
+    history: past ? [past, ...(row.history || [])] : row.history || [],
+    token: null, sent_at: null, expires_at: null, sent_lang: null, sent_data: null, sent_total: null,
+    sent_agreement: null, agreement_path: null, accepted_at: null, accepted_name: null, accepted_choice: null,
+  }).eq("artist_id", id);
+  revalidatePath(`/admin/artists/${id}`);
+  redirect(`/admin/artists/${id}?view=pricing&ok=${error ? "error" : "new_quote"}`);
 }
 
 // File name of the attached agreement: the artist's name when it was written for them.

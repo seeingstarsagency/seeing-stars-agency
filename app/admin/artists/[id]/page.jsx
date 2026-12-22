@@ -3,7 +3,7 @@ import ConfirmSubmit from "../../ConfirmSubmit";
 import { notFound } from "next/navigation";
 import { AdminShell, requireAdminPage, OK_MSG } from "../../shell";
 import { loadArtist } from "../../../../lib/artist-data";
-import { PACKAGES, STATUS, SONG_PILLARS, rowsInPlan, summarize, stepPackage } from "../../../../lib/steps";
+import { PACKAGES, PACKAGE_OPTIONS, planPackages, STATUS, SONG_PILLARS, rowsInPlan, summarize, stepPackage } from "../../../../lib/steps";
 import { ensureSteps } from "../../../../lib/steps-db";
 import { songScope } from "../../../../lib/song-scope";
 import { ProgressSummary, StepsTable } from "../../../progress";
@@ -26,7 +26,7 @@ import { spotifyConfigured } from "../../../../lib/env";
 import {
   updateArtist, updateSteps, addNextStep, toggleNextStep, addNote, addMilestone,
   toggleMilestone, deleteItem, resendInvite, addSong, importAppleSongs, importSpotifySongs, toggleProjectSong,
-  addPayment, togglePayment, setPaymentDate, addProjectSong, updateSong,
+  addPayment, togglePayment, setPaymentDate, addProjectSong, updateSong, startNewQuote,
 } from "../../actions";
 
 function Del({ artistId, table, id }) {
@@ -74,7 +74,7 @@ export default async function ArtistAdmin({ params, searchParams }) {
   const owed = payments.filter((p) => p.status !== "paid").reduce((a, p) => a + Number(p.amount), 0);
   const hidden = <input type="hidden" name="artist_id" value={artist.id} />;
   // Launchpad price calculator: the saved quote, or a first version built from the checklist.
-  const { data: savedQuote } = await supabase.from("artist_quotes").select("data, updated_at, token, sent_at, expires_at, accepted_at, accepted_name, accepted_choice, agreement_path").eq("artist_id", id).maybeSingle();
+  const { data: savedQuote } = await supabase.from("artist_quotes").select("data, updated_at, token, sent_at, expires_at, accepted_at, accepted_name, accepted_choice, agreement_path, history").eq("artist_id", id).maybeSingle();
   const { projects, current: song, songRows, artistRows, allRows } = songScope(artist, songs, rows, sp?.song);
   const statusSelect = (r) => (
     <select name={`status_${r.id}`} defaultValue={r.status} className="select-sm" aria-label="Status">
@@ -118,7 +118,7 @@ export default async function ArtistAdmin({ params, searchParams }) {
   const launchpadIntake = !(artist.packages || []).length || artist.packages.includes("Launchpad");
   const intakePending = launchpadIntake && !artist.intake_done_at;
   const cq = artist.comet_form;
-  const cqBadge = !cq ? ((artist.packages || []).includes("Comet") ? "Not sent yet" : null) : cq.answered_at ? "Answered" : cq.sent_at ? "Sent, waiting" : "Draft";
+  const cqBadge = !cq ? (planPackages(artist.packages).includes("Comet") ? "Not sent yet" : null) : cq.answered_at ? "Answered" : cq.sent_at ? "Sent, waiting" : "Draft";
   // Road to release day for the song picked in Steps (or the artist's own release date).
   const roadDate = song ? song.release_date : artist.release_date;
   const roadItems = buildRoadmap(roadDate, songRows, todayIso, roadEdits.filter((e) => (e.song_id || null) === (song?.id || null)));
@@ -150,7 +150,7 @@ export default async function ArtistAdmin({ params, searchParams }) {
       { title: "Launchpad Price", icon: "pricing", bg: "#FCE4EF", href: open("pricing"), badge: quoteBadge,
         summary: "Their Launchpad quote and the agreement." },
       { title: "Comet price", icon: "pricing", bg: "#E6EEFA", href: `${base}/comet`,
-        badge: artist.comet_quote?.prices ? `${money(Number(artist.comet_quote.total) || 0)} saved` : artist.comet_quote?.rollout ? "Rollout saved" : (artist.packages || []).includes("Comet") ? "In their package" : null,
+        badge: artist.comet_quote?.prices ? `${money(Number(artist.comet_quote.total) || 0)} saved` : artist.comet_quote?.rollout ? "Rollout saved" : planPackages(artist.packages).includes("Comet") ? "In their package" : null,
         summary: "Comet quote for one release, or a full rollout." },
       { title: "Astro price", icon: "pricing", bg: "#FFF6D6", href: `${base}/astro/price`,
         badge: artist.astro_quote ? `${money(Number(artist.astro_quote.total) || 0)} saved` : (artist.packages || []).includes("Astro") ? "In their package" : null,
@@ -181,7 +181,7 @@ export default async function ArtistAdmin({ params, searchParams }) {
     ] },
   ];
   // Steps: one tab per package the artist bought (all four if none is set yet).
-  const pkgTabs = (artist.packages || []).length ? PACKAGES.filter((k) => artist.packages.includes(k)) : PACKAGES;
+  const pkgTabs = (artist.packages || []).length ? PACKAGES.filter((k) => planPackages(artist.packages).includes(k)) : PACKAGES;
   const pkgTab = pkgTabs.includes(sp?.pkg) ? sp.pkg : pkgTabs[0];
   const songTab = pkgTab === "Launchpad" || pkgTab === "Comet";
   const inTab = (r) => stepPackage(r.step_key) === pkgTab;
@@ -439,6 +439,35 @@ export default async function ArtistAdmin({ params, searchParams }) {
           />
         </section>
       )}
+      {view === "pricing" && savedQuote?.accepted_at && (
+        <section className="panel panel--yellow">
+          <h2 className="h2">Doing a new Launchpad with {artist.name}?</h2>
+          <p style={{ margin: "0 0 12px", fontSize: 15 }}>
+            Start a new quote to replace this one. The accepted quote moves to &ldquo;Past quotes&rdquo; below, and its payments stay as they are.
+            The new quote starts from their current songs and checklist, with the same prices. Then save it and send it like the first one.
+          </p>
+          <form action={startNewQuote}>
+            {hidden}
+            <ConfirmSubmit className="btn btn--dark btn--sm" message={`Start a new Launchpad quote for ${artist.name}? The accepted one moves to Past quotes.`}>Start a new quote</ConfirmSubmit>
+          </form>
+        </section>
+      )}
+      {view === "pricing" && (savedQuote?.history || []).length > 0 && (
+        <section className="panel">
+          <h2 className="h2">Past quotes</h2>
+          <ul className="paylist">
+            {savedQuote.history.map((h, i) => (
+              <li key={h.sent_at || i} className="payrow">
+                <span style={{ flex: "1 1 260px", fontSize: 15 }}>
+                  <strong>{money(h.sent_total)}</strong> · sent {fmtDate(h.sent_at, "en")}
+                  {h.accepted_at ? ` · accepted by ${h.accepted_name} on ${fmtDate(h.accepted_at, "en")} · ${h.accepted_choice === "two" ? "2 installments" : "paid in full"}` : " · not accepted"}
+                </span>
+                {h.sent_agreement && <a href={`${base}/agreement?past=${i}`} target="_blank" rel="noopener noreferrer" className="small-btn" style={{ textDecoration: "none" }}>Agreement</a>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {view === "payments" && (
         <section className="panel panel--blue" id="payments">
@@ -648,7 +677,7 @@ export default async function ArtistAdmin({ params, searchParams }) {
               <fieldset>
                 <legend>Packages purchased</legend>
                 <div className="opts">
-                  {PACKAGES.map((p) => (
+                  {PACKAGE_OPTIONS.map((p) => (
                     <label key={p} className="opt"><input type="checkbox" name="packages" value={p} defaultChecked={(artist.packages || []).includes(p)} /> {p}</label>
                   ))}
                 </div>
