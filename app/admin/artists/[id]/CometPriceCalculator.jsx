@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { COMET_ITEMS, COMET_STEPS, COMET_VERSIONS, COMET_TX, computeCometQuote, cometGroups, cometQuoteText, applyCometVersion, lineOf, stepTotal, cometQuoteLines, cometNotes, cometSubtitle, hasOwnText } from "../../../../lib/comet-pricing";
-import { saveCometQuote, cometQuoteToPayments } from "../../comet-actions";
+import { saveCometQuote, cometQuoteToPayments, sendCometQuote } from "../../comet-actions";
 import { showToast, toastAfterReload } from "../../Toaster";
 import { Star } from "../../../components";
 import { PACKAGES as PKG_INFO } from "../../../content";
@@ -22,7 +22,7 @@ const box = { width: 20, height: 20, accentColor: "#1E1B2E", cursor: "pointer" }
 const stepCard = { border: "1.5px solid #1E1B2E", borderRadius: 14, padding: "12px 14px 6px", background: "#fff" };
 const stepNum = { display: "inline-flex", alignItems: "center", justifyContent: "center", width: 28, height: 28, borderRadius: 999, background: "#E6EEFA", border: "1.5px solid #1E1B2E", fontWeight: 700, fontSize: 14, flex: "0 0 auto" };
 
-export default function CometPriceCalculator({ artistId, artistName = "", initial, savedAt, saved, lang = "en", onQuoteChange }) {
+export default function CometPriceCalculator({ artistId, artistName = "", initial, savedAt, saved, lang = "en", onQuoteChange, hasEmail = false, sent = null, hasAgreement = false }) {
   const [q, setQ] = useState(initial);
   useEffect(() => { onQuoteChange?.(q); }, [q, onQuoteChange]);
   const [msg, setMsgRaw] = useState(null);
@@ -75,6 +75,36 @@ export default function CometPriceCalculator({ artistId, artistName = "", initia
     if (res.error) return setMsg({ bad: true, text: "Could not add the payments: " + res.error });
     toastAfterReload(halves ? "2 Comet installments added to Payments ✓" : "Comet payment added ✓");
     window.location.href = `/admin/artists/${artistId}?view=payments`;
+  }
+
+  // Sending the quote to the artist, and a test to you first (same as Launchpad).
+  const [sentInfo, setSentInfo] = useState(sent);
+  const [sending, setSending] = useState(false);
+  const [confirmSend, setConfirmSend] = useState(false);
+  const accepted = !!sentInfo?.acceptedAt;
+  const fmtDay = (d) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  async function send() {
+    setSending(true);
+    setMsg(null);
+    const res = await sendCometQuote(artistId);
+    setSending(false);
+    setConfirmSend(false);
+    if (res.error) return setMsg({ bad: true, text: res.error });
+    setSentInfo({ sentAt: res.sentAt, link: res.link });
+    setMsg({ text: `Comet quote sent to ${artistName} ✓ A copy went to your inbox.` });
+  }
+  const [testing, setTesting] = useState(false);
+  // The address for tests is remembered on this computer (shared with the Launchpad test box).
+  const [testTo, setTestTo] = useState("");
+  useEffect(() => { try { setTestTo(localStorage.getItem("ssa_test_email") || ""); } catch {} }, []);
+  async function sendTest() {
+    setTesting(true);
+    setMsg(null);
+    try { localStorage.setItem("ssa_test_email", testTo.trim()); } catch {}
+    const res = await sendCometQuote(artistId, true, testTo.trim());
+    setTesting(false);
+    if (res.error) return setMsg({ bad: true, text: res.error });
+    setMsg({ text: `Test sent to ${res.to} ✓ Check your inbox. ${artistName} didn't get anything.` });
   }
 
   const [copied, setCopied] = useState(false);
@@ -239,13 +269,45 @@ export default function CometPriceCalculator({ artistId, artistName = "", initia
           <button type="button" className="small-btn" onClick={() => setEditText((v) => !v)}>{editText ? "Done editing the text" : "Edit the quote text"}</button>
           {editText && <div className="muted" style={{ fontSize: 13 }}>Type over any line in the box. Empty a line to hide it. Prices still come from the steps.</div>}
           {!editText && ownCount > 0 && <div className="muted" style={{ fontSize: 13 }}>{ownCount} line{ownCount === 1 ? "" : "s"} with your own text · <button type="button" onClick={() => resetText()} style={{ border: 0, background: "none", padding: 0, textDecoration: "underline", cursor: "pointer", color: "inherit", font: "inherit" }}>back to automatic</button></div>}
+          {/* Sending the quote to the artist */}
+          {accepted ? (
+            <div className="alert alert--ok" role="status" style={{ fontSize: 14 }}>
+              <strong>Accepted</strong> by {sentInfo.acceptedName} on {fmtDay(sentInfo.acceptedAt)} · {sentInfo.acceptedChoice === "two" ? "Pay in 2 installments" : "Pay in full"}. Their payments were created.
+              {sentInfo.link && <> <a href={sentInfo.link} target="_blank" rel="noopener noreferrer">See what they accepted</a></>}
+            </div>
+          ) : confirmSend ? (
+            <div className="stack" style={{ gap: 8, border: "1.5px solid #1E1B2E", borderRadius: 12, padding: 12, background: "#fff" }}>
+              <div style={{ fontSize: 14 }}>Send this Comet quote to {artistName} by email, with the Comet Service Agreement attached{sentInfo?.sentAt ? ". The link from the earlier email will stop working" : ""}?</div>
+              <div className="inline" style={{ gap: 8 }}>
+                <button type="button" className="small-btn small-btn--dark" onClick={send} disabled={sending}>{sending ? "Sending…" : "Yes, send it"}</button>
+                <button type="button" className="small-btn" onClick={() => setConfirmSend(false)} disabled={sending}>Cancel</button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="small-btn small-btn--dark" style={{ background: "#F2C94C", color: "#1E1B2E" }} onClick={() => setConfirmSend(true)} disabled={busy || dirty || !hasEmail || !hasAgreement || c.total <= 0}>
+              {sentInfo?.sentAt ? "Send quote again" : "Send quote to artist"}
+            </button>
+          )}
+          {!accepted && !confirmSend && (
+            <div className="stack" style={{ gap: 6, border: "1.5px dashed #1E1B2E", borderRadius: 12, padding: 10 }}>
+              <label htmlFor="comet-test-email" style={{ fontSize: 13, fontWeight: 700 }}>Send a test to</label>
+              <input id="comet-test-email" type="email" className="input" style={{ margin: 0 }} value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="Your email (empty = the agency inbox)" />
+              <button type="button" className="small-btn" onClick={sendTest} disabled={busy || dirty || testing || !hasAgreement || c.total <= 0}>
+                {testing ? "Sending test…" : "Send me a test first"}
+              </button>
+            </div>
+          )}
+          {!accepted && !confirmSend && dirty && <div className="muted" style={{ fontSize: 13 }}>Save the quote first to send it.</div>}
+          {!accepted && !hasAgreement && <div className="muted" style={{ fontSize: 13 }}>Upload {artistName}&apos;s Comet Service Agreement <a href="#comet-send">below</a> to send the quote.</div>}
+          {!accepted && !hasEmail && <div className="muted" style={{ fontSize: 13 }}>Add the artist&apos;s email in Artist details to send the quote.</div>}
+          {!accepted && sentInfo?.sentAt && <div className="muted" style={{ fontSize: 13 }}>Sent {fmtDay(sentInfo.sentAt)}{sentInfo.expiresAt ? ` · link open until ${fmtDay(sentInfo.expiresAt)}` : ""}{sentInfo.link ? <> · <a href={sentInfo.link} target="_blank" rel="noopener noreferrer">open their page</a></> : ""}</div>}
           <button type="button" className="small-btn small-btn--dark" onClick={save} disabled={busy || !dirty}>{dirty ? "Save Comet quote" : "Saved"}</button>
           <button type="button" className="small-btn small-btn--dark" onClick={downloadPdf} disabled={pdfBusy || editText}>{pdfBusy ? "Creating PDF…" : "Download PDF"}</button>
           <button type="button" className="small-btn" onClick={copyText}>{copied ? "Copied ✓" : `Copy for email (${L === "es" ? "Spanish" : "English"})`}</button>
           {showText && <textarea readOnly className="input" aria-label="Quote text" style={{ minHeight: 160, fontSize: 13 }} value={cometQuoteText(q, c, lang)} onFocus={(e) => e.target.select()} />}
           <div className="inline" style={{ gap: 8 }}>
-            <button type="button" className="small-btn" onClick={() => toPayments(true)} disabled={busy || dirty || c.total <= 0}>Pay in 2 installments</button>
-            <button type="button" className="small-btn" onClick={() => toPayments(false)} disabled={busy || dirty || c.total <= 0}>Pay in full</button>
+            <button type="button" className="small-btn" onClick={() => toPayments(true)} disabled={busy || dirty || accepted || c.total <= 0}>Pay in 2 installments</button>
+            <button type="button" className="small-btn" onClick={() => toPayments(false)} disabled={busy || dirty || accepted || c.total <= 0}>Pay in full</button>
           </div>
           {dirty && <div className="muted" style={{ fontSize: 13 }}>Save the quote before adding it to payments.</div>}
           {savedAt && !dirty && <div className="muted" style={{ fontSize: 13 }}>Last saved {new Date(savedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</div>}

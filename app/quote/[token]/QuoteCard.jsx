@@ -1,18 +1,20 @@
 import { Star } from "../../components";
-import { QT, money, groupLabels, snapNotes, snapSub } from "../../../lib/quote-send";
+import { qtFor, money, groupLabels, snapNotes, snapSub, cardLook, extraLabel, extraMoney } from "../../../lib/quote-send";
 
 // The quote as sent, same look as the admin quote box.
 export default function QuoteCard({ snap, artistName }) {
   const L = snap.lang === "es" ? "es" : "en";
-  const t = QT[L];
+  const t = qtFor(snap);
+  const look = cardLook(snap);
   return (
-    <section className="panel stack" aria-label="Artist quote" style={{ background: "#FFF6D6", gap: 10, minWidth: 0 }}>
+    <section className="panel stack" aria-label="Artist quote" style={{ background: look.bg, gap: 10, minWidth: 0 }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
         <strong className="disp" style={{ fontSize: 22, lineHeight: 1.15 }}>Artist Quote - {artistName}</strong>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 600 }}>
-          <Star size={22} fill="#9CCBE0" stroke="#1E1B2E" strokeWidth={4} />
+          <Star size={22} fill={look.star} stroke="#1E1B2E" strokeWidth={4} />
           {snapSub(snap)}
         </span>
+        {snap.release && <span style={{ fontSize: 14 }}>{snap.releaseLabel || "Release"}: {snap.release}</span>}
       </div>
       {snap.groups.map((g, j) => (
         <div key={j} style={{ display: "flex", flexDirection: "column", gap: 3, paddingBottom: 8, borderBottom: "1px solid rgba(30,27,46,.15)" }}>
@@ -29,7 +31,7 @@ export default function QuoteCard({ snap, artistName }) {
       ))}
       {snap.extras.map((x) => (
         <div key={x.key} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 15, fontVariantNumeric: "tabular-nums" }}>
-          <span>{x.key === "rush" ? t.rush : t.min}</span><span>{money(x.amount)}</span>
+          <span>{extraLabel(x, t)}</span><span>{extraMoney(x)}</span>
         </div>
       ))}
       <div style={{ borderTop: "2px dashed #1E1B2E", paddingTop: 10, display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
