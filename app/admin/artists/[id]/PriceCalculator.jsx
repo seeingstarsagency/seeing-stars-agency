@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FIXED_ITEMS, ARTIST_ITEMS, SONG_ITEMS, computeQuote, launchpadLines, quoteText } from "../../../../lib/pricing";
 import useQuoteText from "./useQuoteText";
 import { saveQuote, quoteToPayments, sendQuote } from "../../actions";
@@ -106,10 +106,14 @@ export default function PriceCalculator({ artistId, artistName = "", hasEmail = 
 
   // Same email, only to the agency inbox, with a preview link that can't be accepted.
   const [testing, setTesting] = useState(false);
+  // The address for tests is remembered on this computer.
+  const [testTo, setTestTo] = useState("");
+  useEffect(() => { try { setTestTo(localStorage.getItem("ssa_test_email") || ""); } catch {} }, []);
   async function sendTest() {
     setTesting(true);
     setMsg(null);
-    const res = await sendQuote(artistId, true);
+    try { localStorage.setItem("ssa_test_email", testTo.trim()); } catch {}
+    const res = await sendQuote(artistId, true, testTo.trim());
     setTesting(false);
     if (res.error) return setMsg({ bad: true, text: res.error });
     setMsg({ text: `Test sent to ${res.to} ✓ Check your inbox. ${artistName} didn't get anything.` });
@@ -294,9 +298,13 @@ export default function PriceCalculator({ artistId, artistName = "", hasEmail = 
               </button>
             )}
             {!accepted && !confirmSend && (
-              <button type="button" className="small-btn" onClick={sendTest} disabled={busy || dirty || testing}>
-                {testing ? "Sending test…" : "Send me a test first"}
-              </button>
+              <div className="stack" style={{ gap: 6, border: "1.5px dashed #1E1B2E", borderRadius: 12, padding: 10 }}>
+                <label htmlFor="test-email" style={{ fontSize: 13, fontWeight: 700 }}>Send a test to</label>
+                <input id="test-email" type="email" className="input" style={{ margin: 0 }} value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="Your email (empty = the agency inbox)" />
+                <button type="button" className="small-btn" onClick={sendTest} disabled={busy || dirty || testing}>
+                  {testing ? "Sending test…" : "Send me a test first"}
+                </button>
+              </div>
             )}
             {!accepted && !confirmSend && dirty && hasEmail && <div className="muted" style={{ fontSize: 13 }}>Save the quote first to send it.</div>}
             {!accepted && !hasEmail && <div className="muted" style={{ fontSize: 13 }}>Add the artist&apos;s email in Artist details to send the quote.</div>}
