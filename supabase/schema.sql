@@ -380,3 +380,28 @@ alter table public.artists add column if not exists comet_form jsonb;
 -- "Start a new quote" after one was accepted: the accepted quote (what was sent, who accepted, when,
 -- which agreement) is kept here, newest first, and the main quote starts over.
 alter table public.artist_quotes add column if not exists history jsonb not null default '[]'::jsonb;
+
+-- ============ SENDING COMET QUOTES (December 2026) ============
+-- Same as sending a Launchpad quote: a private link, the agreement sent with it, the acceptance,
+-- and past Comet quotes. The quote itself stays in artists.comet_quote.
+create table if not exists public.comet_quotes (
+  artist_id uuid primary key references public.artists(id) on delete cascade,
+  token text unique,
+  sent_at timestamptz,
+  expires_at timestamptz,
+  sent_lang text,
+  sent_data jsonb,
+  sent_total numeric(10,2),
+  agreement_path text,
+  sent_agreement text,
+  accepted_at timestamptz,
+  accepted_name text,
+  accepted_choice text,
+  history jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.comet_quotes enable row level security;
+drop policy if exists "admin all" on public.comet_quotes;
+create policy "admin all" on public.comet_quotes for all using (public.is_admin()) with check (public.is_admin());
+grant select, insert, update, delete on public.comet_quotes to authenticated;
+grant all on public.comet_quotes to service_role;

@@ -10,7 +10,7 @@ export async function GET(request, { params }) {
   const admin = supabaseAdmin();
   // The exact file sent with this quote; older quotes (sent before that was recorded) use the general one.
   let path = r.quote.sent_agreement;
-  if (!path) {
+  if (!path && r.kind !== "comet") {
     const { data } = await admin.from("agency_settings").select("value").eq("key", `agreement_${r.lang}`).maybeSingle();
     path = data?.value;
   }

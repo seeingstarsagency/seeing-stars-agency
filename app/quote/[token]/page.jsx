@@ -1,5 +1,5 @@
 import { loadQuoteByToken } from "../load";
-import { QT, money, halves } from "../../../lib/quote-send";
+import { textsFor, money, halves } from "../../../lib/quote-send";
 import { StarIcon } from "../../ui";
 import QuoteCard from "./QuoteCard";
 import AcceptForm from "./AcceptForm";
@@ -21,7 +21,7 @@ export default async function QuotePage({ params }) {
   const { token } = await params;
   const r = await loadQuoteByToken(token);
   const L = r.lang || "en";
-  const t = QT[L];
+  const t = textsFor(L, r.kind);
   const first = (n) => String(n || "").trim().split(/\s+/)[0];
 
   if (r.state === "missing" || r.state === "expired") {

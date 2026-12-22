@@ -1,8 +1,8 @@
 "use server";
 
 import { supabaseAdmin } from "../../../lib/supabase";
-import { loadQuoteByToken } from "../load";
-import { QT, halves, confirmEmail, acceptedAdminEmail } from "../../../lib/quote-send";
+import { loadQuoteByToken, quoteTable } from "../load";
+import { textsFor, halves, confirmEmail, acceptedAdminEmail, cometPayLabels } from "../../../lib/quote-send";
 import { sendEmail } from "../../../lib/mail";
 import { ADMIN_EMAIL, SITE_URL } from "../../../lib/env";
 import { saveSignedAgreement } from "../../../lib/signed-agreement";
@@ -17,7 +17,7 @@ export async function acceptQuote(token, choice, name, agreed) {
   const now = new Date().toISOString();
   // Only the first acceptance counts (guards against double clicks).
   const { data: updated, error } = await admin
-    .from("artist_quotes")
+    .from(quoteTable(r.kind))
     .update({ accepted_at: now, accepted_name: signer, accepted_choice: choice })
     .eq("token", token)
     .is("accepted_at", null)
@@ -25,21 +25,24 @@ export async function acceptQuote(token, choice, name, agreed) {
   if (error) return { error: "save" };
   if (!updated?.length) return { state: "accepted" };
 
-  const t = QT[r.lang];
+  const t = textsFor(r.lang, r.kind);
+  const comet = r.kind === "comet";
+  const names = comet ? cometPayLabels(r.snap) : { one: "Launchpad", two: t.payTwoLabel };
   const total = Number(r.snap.total);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
   const [a, b] = halves(total);
   const rows = choice === "two"
     ? [
-        { artist_id: r.artist.id, description: t.payTwoLabel[0], amount: a, due_on: today },
-        { artist_id: r.artist.id, description: t.payTwoLabel[1], amount: b },
+        { artist_id: r.artist.id, description: names.two[0], amount: a, due_on: today },
+        { artist_id: r.artist.id, description: names.two[1], amount: b },
       ]
-    : [{ artist_id: r.artist.id, description: "Launchpad", amount: total, due_on: today }];
+    : [{ artist_id: r.artist.id, description: names.one, amount: total, due_on: today }];
   await admin.from("payments").insert(rows);
-  // Accepting the quote means they hired Launchpad.
+  // Accepting the quote means they hired Launchpad (or Comet; Comet Mini already counts as Comet).
   const { data: a2 } = await admin.from("artists").select("packages").eq("id", r.artist.id).maybeSingle();
   const pk = a2?.packages || [];
-  if (!pk.includes("Launchpad")) await admin.from("artists").update({ packages: [...pk, "Launchpad"] }).eq("id", r.artist.id);
+  const has = comet ? pk.includes("Comet") || pk.includes("Comet Mini") : pk.includes("Launchpad");
+  if (!has) await admin.from("artists").update({ packages: [...pk, comet ? "Comet" : "Launchpad"] }).eq("id", r.artist.id);
 
   // A copy of the agreement with the date signed goes to the artist's shared files.
   try {
@@ -49,7 +52,7 @@ export async function acceptQuote(token, choice, name, agreed) {
   }
 
   const link = `${SITE_URL()}/quote/${token}`;
-  const adminLink = `${SITE_URL()}/admin/artists/${r.artist.id}?view=pricing`;
+  const adminLink = comet ? `${SITE_URL()}/admin/artists/${r.artist.id}/comet` : `${SITE_URL()}/admin/artists/${r.artist.id}?view=pricing`;
   await Promise.all([
     sendEmail({ to: ADMIN_EMAIL(), ...acceptedAdminEmail({ snap: r.snap, artistName: r.artist.name, choice, signer, adminLink }) }),
     r.artist.email
